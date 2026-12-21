@@ -349,11 +349,12 @@ async function analyseAudio() {
       const file = event.target.files?.[0];
 
       if (file) {
-        setUploadedAudio(file);
-        setAnalysis(null);
-        setError("");
-        setPermissionMessage(`Selected: ${file.name}`);
-      }
+  setUploadedAudio(file);
+  setUploadedAudioUrl(URL.createObjectURL(file));
+  setAnalysis(null);
+  setError("");
+  setPermissionMessage(`Selected: ${file.name}`);
+}
     }}
   />
 
