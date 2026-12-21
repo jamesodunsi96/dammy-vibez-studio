@@ -1,5 +1,5 @@
-
 import io
+import logging
 
 import numpy as np
 import soundfile as sf
@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from scipy.signal import butter, sosfiltfilt
 
+logger = logging.getLogger(__name__)
 app = FastAPI(title="DAMMY VIBES Audio Engine")
 
 app.add_middleware(
