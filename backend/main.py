@@ -105,9 +105,8 @@ async def enhance_vocal(file: UploadFile = File(...)):
 
     if not raw:
         raise HTTPException(400, "The uploaded file is empty.")
-
-    try:
-                        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+        try:
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
 
         conversion = subprocess.run(
             [
@@ -162,4 +161,3 @@ async def enhance_vocal(file: UploadFile = File(...)):
             400,
             "Audio processing failed. Try a WAV or supported audio file."
         ) from error
-        
