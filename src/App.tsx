@@ -135,10 +135,13 @@ const [analysing, setAnalysing] = useState(false);
         });
 
         if (blob.size > 0) {
-          const url = URL.createObjectURL(blob);
-          recordingUrlRef.current = url;
-          setRecordingUrl(url);
-        } else {
+  const url = URL.createObjectURL(blob);
+  recordingUrlRef.current = url;
+  setRecordingBlob(blob);
+  setUploadedAudio(null);
+  setAnalysis(null);
+  setRecordingUrl(url);
+}else {
           setError("No audio was captured. Please try recording again.");
         }
 
