@@ -107,7 +107,8 @@ async def enhance_vocal(file: UploadFile = File(...)):
         raise HTTPException(400, "The uploaded file is empty.")
 
     try:
-                ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+                ffmpeg =
+        imageio_ffmpeg.get_ffmpeg_exe()
 
         conversion = subprocess.run(
             [
