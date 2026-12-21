@@ -924,3 +924,70 @@ button {
     width: 100%;
   }
 }
+/* DAMMY VIBES — AUDIO ANALYSIS */
+
+.upload-analysis {
+  margin-top: 25px;
+  padding: 20px;
+  text-align: left;
+  border: 1px solid rgba(168,85,247,.3);
+  border-radius: 15px;
+  background: rgba(168,85,247,.06);
+}
+
+.upload-analysis input[type="file"] {
+  display: block;
+  width: 100%;
+  margin: 12px 0 18px;
+  padding: 12px;
+  color: #d8cce5;
+  background: #171020;
+  border: 1px dashed rgba(168,85,247,.5);
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+.upload-analysis .primary-button {
+  width: 100%;
+  margin: 12px 0;
+}
+
+.upload-analysis button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.analysis-results {
+  margin-top: 20px;
+  padding: 18px;
+  border: 1px solid rgba(233,189,105,.3);
+  border-radius: 13px;
+  background: rgba(233,189,105,.06);
+}
+
+.analysis-results h3 {
+  color: var(--gold);
+  font: 700 17px 'Outfit';
+  margin-bottom: 14px;
+}
+
+.analysis-results p {
+  color: #d8cce5;
+  font-size: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255,255,255,.07);
+}
+
+.analysis-results p:last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 650px) {
+  .upload-analysis {
+    padding: 14px;
+  }
+
+  .analysis-results {
+    padding: 13px;
+  }
+}
