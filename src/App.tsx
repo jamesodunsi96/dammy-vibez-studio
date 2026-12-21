@@ -359,10 +359,29 @@ async function analyseAudio() {
   />
 
   {uploadedAudio && (
+  <div className="recording-results">
     <p className="recording-message">
       Selected audio: {uploadedAudio.name}
     </p>
-  )}
+
+    {uploadedAudioUrl && (
+      <audio controls preload="metadata" src={uploadedAudioUrl}>
+        Your browser does not support audio playback.
+      </audio>
+    )}
+
+    {uploadedAudioUrl && (
+      <a
+        className="primary-button download-recording"
+        href={uploadedAudioUrl}
+        download={uploadedAudio.name}
+      >
+        <Download size={17} />
+        Download Original Audio
+      </a>
+    )}
+  </div>
+)}
 
   <button
     className="primary-button"
