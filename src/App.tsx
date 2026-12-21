@@ -39,6 +39,7 @@ function VoiceRecorder() {
   const [duration, setDuration] = useState(0);
 const [recordingBlob, setRecordingBlob] = useState<Blob | null>(null);
 const [uploadedAudio, setUploadedAudio] = useState<File | null>(null);
+const [uploadedAudioUrl, setUploadedAudioUrl] = useState("");
 const [analysis, setAnalysis] = useState<{
   duration: string;
   sampleRate: string;
