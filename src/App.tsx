@@ -181,7 +181,112 @@ setError("");
     setRecording(false);
     setPermissionMessage("Recording completed. You can now listen to your vocals.");
   }
+async function analyseAudio() {
+  const audioFile = uploadedAudio || recordingBlob;
 
+  if (!audioFile) {
+    setError("Please record or upload an audio file first.");
+    return;
+  }
+
+  setError("");
+  setAnalysis(null);
+  setAnalysing(true);
+
+  let audioContext: AudioContext | null = null;
+
+  try {
+    audioContext = new AudioContext();
+
+    const audioBuffer = await audioContext.decodeAudioData(
+      await audioFile.arrayBuffer()
+    );
+
+    const channel = audioBuffer.getChannelData(0);
+    const sampleRate = audioBuffer.sampleRate;
+
+    let peak = 0;
+    let sumSquares = 0;
+    let silentSamples = 0;
+
+    for (let i = 0; i < channel.length; i++) {
+      const value = Math.abs(channel[i]);
+
+      if (value > peak) peak = value;
+      sumSquares += channel[i] * channel[i];
+
+      if (value < 0.005) silentSamples++;
+    }
+
+    const rms = Math.sqrt(sumSquares / channel.length);
+    const peakDb = 20 * Math.log10(Math.max(peak, 0.000001));
+    const averageDb = 20 * Math.log10(Math.max(rms, 0.000001));
+
+    const silencePercent = (silentSamples / channel.length) * 100;
+
+    let pitchResult = "Not detected";
+
+    const frameSize = Math.min(8192, channel.length);
+    const start = Math.max(0, Math.floor(channel.length / 3));
+
+    if (frameSize >= 2048) {
+      const frame = channel.slice(start, start + frameSize);
+
+      let bestOffset = 0;
+      let bestCorrelation = 0;
+
+      for (
+        let offset = Math.floor(sampleRate / 800);
+        offset <= Math.floor(sampleRate / 70);
+        offset++
+      ) {
+        let correlation = 0;
+
+        for (let i = 0; i < frame.length - offset; i += 4) {
+          correlation += frame[i] * frame[i + offset];
+        }
+
+        correlation /= frame.length;
+
+        if (correlation > bestCorrelation) {
+          bestCorrelation = correlation;
+          bestOffset = offset;
+        }
+      }
+
+      if (bestOffset > 0 && bestCorrelation > 0.00001) {
+        const frequency = sampleRate / bestOffset;
+        pitchResult = `${frequency.toFixed(1)} Hz`;
+      }
+    }
+
+    const keyNames = [
+      "C", "C♯", "D", "D♯", "E", "F",
+      "F♯", "G", "G♯", "A", "A♯", "B"
+    ];
+
+    const estimatedKey = "Requires deeper musical analysis";
+
+    setAnalysis({
+      duration: `${audioBuffer.duration.toFixed(1)} seconds`,
+      sampleRate: `${sampleRate} Hz`,
+      peakLevel: `${peakDb.toFixed(1)} dB`,
+      averageLevel: `${averageDb.toFixed(1)} dB`,
+      estimatedPitch: pitchResult,
+      estimatedKey,
+      estimatedBpm: "Not available yet"
+    });
+
+    setPermissionMessage(
+      `Audio analysis completed. Approximately ${silencePercent.toFixed(1)}% of the recording is near silence.`
+    );
+  } catch {
+    setError("We couldn't analyse this audio format. Try another recording or audio file.");
+  } finally {
+    await audioContext?.close();
+    setAnalysing(false);
+  }
+}
   function formatTime(seconds: number) {
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
