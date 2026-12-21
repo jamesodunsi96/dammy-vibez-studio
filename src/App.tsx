@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AudioLines,
   Home,
@@ -16,11 +16,264 @@ import {
   Headphones,
   Menu,
   X,
-  Star,
-  Plus
+  Trash2,
+  Square,
+  RotateCcw,
+  CircleStop
 } from "lucide-react";
 
-type Page = "Home" | "Studio" | "My Songs" | "Downloads" | "Community" | "Subscriptions" | "Admin Panel";
+type Page =
+  | "Home"
+  | "Studio"
+  | "My Songs"
+  | "Downloads"
+  | "Community"
+  | "Subscriptions"
+  | "Admin Panel";
+
+function VoiceRecorder() {
+  const [recording, setRecording] = useState(false);
+  const [recordingUrl, setRecordingUrl] = useState("");
+  const [error, setError] = useState("");
+  const [permissionMessage, setPermissionMessage] = useState("");
+  const [duration, setDuration] = useState(0);
+
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<number | null>(null);
+  const recordingUrlRef = useRef("");
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearInterval(timerRef.current);
+      }
+
+      if (recorderRef.current?.state === "recording") {
+        recorderRef.current.stop();
+      }
+
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+
+      if (recordingUrlRef.current) {
+        URL.revokeObjectURL(recordingUrlRef.current);
+      }
+    };
+  }, []);
+
+  function clearRecording() {
+    if (recordingUrl) {
+      URL.revokeObjectURL(recordingUrl);
+    }
+
+    recordingUrlRef.current = "";
+    setRecordingUrl("");
+    setDuration(0);
+    setError("");
+  }
+
+  async function startRecording() {
+    setError("");
+    setPermissionMessage("");
+
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      setError("Your browser does not support voice recording. Please try an updated Chrome browser.");
+      return;
+    }
+
+    try {
+      clearRecording();
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      });
+
+      streamRef.current = stream;
+
+      const mimeTypes = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/mp4"
+      ];
+
+      const supportedType = mimeTypes.find((type) =>
+        MediaRecorder.isTypeSupported(type)
+      );
+
+      const recorder = supportedType
+        ? new MediaRecorder(stream, { mimeType: supportedType })
+        : new MediaRecorder(stream);
+
+      recorderRef.current = recorder;
+      chunksRef.current = [];
+
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          chunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const blob = new Blob(chunksRef.current, {
+          type: recorder.mimeType || "audio/webm"
+        });
+
+        if (blob.size > 0) {
+          const url = URL.createObjectURL(blob);
+          recordingUrlRef.current = url;
+          setRecordingUrl(url);
+        } else {
+          setError("No audio was captured. Please try recording again.");
+        }
+
+        stream.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+      };
+
+      recorder.start();
+      setRecording(true);
+      setDuration(0);
+
+      timerRef.current = window.setInterval(() => {
+        setDuration((previous) => previous + 1);
+      }, 1000);
+
+      setPermissionMessage("Microphone connected. You are recording.");
+    } catch {
+      setError("Microphone access was not granted. Check your browser permissions and try again.");
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+  }
+
+  function stopRecording() {
+    if (recorderRef.current?.state === "recording") {
+      recorderRef.current.stop();
+    }
+
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+
+    setRecording(false);
+    setPermissionMessage("Recording completed. You can now listen to your vocals.");
+  }
+
+  function formatTime(seconds: number) {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+
+    return `${String(minutes).padStart(2, "0")}:${String(
+      remainingSeconds
+    ).padStart(2, "0")}`;
+  }
+
+  return (
+    <section className="content-panel recorder-panel">
+      <div className="section-heading">
+        <div>
+          <span className="eyebrow">VOICE FIRST WORKFLOW</span>
+          <h2>Voice Recording Studio</h2>
+          <p>Record your original vocals using your device microphone.</p>
+        </div>
+        <span className="status-pill">
+          <span />
+          {recording ? "RECORDING" : "READY"}
+        </span>
+      </div>
+
+      <div className="recorder-display">
+        <div className={`record-circle ${recording ? "is-recording" : ""}`}>
+          <Mic size={34} />
+        </div>
+
+        <div className="record-timer">{formatTime(duration)}</div>
+
+        <p>
+          {recording
+            ? "Your voice is being recorded. Perform naturally."
+            : recordingUrl
+              ? "Your vocal recording is ready."
+              : "Find a quiet place and get ready to record."}
+        </p>
+
+        <div className={`waveform ${recording ? "waveform-active" : ""}`}>
+          {Array.from({ length: 35 }, (_, index) => (
+            <span
+              key={index}
+              style={{
+                height: `${12 + ((index * 17) % 36)}px`
+              }}
+            />
+          ))}
+        </div>
+
+        {!recording && !recordingUrl && (
+          <button className="primary-button" onClick={startRecording}>
+            <Mic size={18} />
+            Start Recording
+          </button>
+        )}
+
+        {recording && (
+          <button className="stop-button" onClick={stopRecording}>
+            <Square size={17} />
+            Stop Recording
+          </button>
+        )}
+
+        {recordingUrl && !recording && (
+          <div className="recording-results">
+            <audio controls src={recordingUrl}>
+              Your browser does not support audio playback.
+            </audio>
+
+            <div className="recording-actions">
+              <a
+                className="primary-button download-recording"
+                href={recordingUrl}
+                download="dammy-vibes-vocal-recording.webm"
+              >
+                <Download size={17} />
+                Download Recording
+              </a>
+
+              <button className="secondary-button" onClick={clearRecording}>
+                <Trash2 size={17} />
+                Delete
+              </button>
+
+              <button className="secondary-button" onClick={startRecording}>
+                <RotateCcw size={17} />
+                Record Again
+              </button>
+            </div>
+          </div>
+        )}
+
+        {permissionMessage && (
+          <p className="recording-message">{permissionMessage}</p>
+        )}
+
+        {error && <p className="recording-error">{error}</p>}
+      </div>
+
+      <div className="production-note">
+        <Headphones size={18} />
+        <span>
+          Your original voice is preserved. This recording feature does not
+          send your audio to an AI service.
+        </span>
+      </div>
+    </section>
+  );
+}
 
 export default function App() {
   const [page, setPage] = useState<Page>("Home");
@@ -46,13 +299,21 @@ export default function App() {
             <h2>DAMMY VIBES</h2>
             <span>MUSIC PRODUCTION STUDIO</span>
           </div>
-          <button className="close-menu" onClick={() => setMobileMenu(false)}><X /></button>
+          <button
+            className="close-menu"
+            onClick={() => setMobileMenu(false)}
+            aria-label="Close menu"
+          >
+            <X />
+          </button>
         </div>
 
         <div className="nav-label">WORKSPACE</div>
+
         <nav>
           {navigation.map((item) => {
             const Icon = item.icon;
+
             return (
               <button
                 key={item.name}
@@ -73,18 +334,35 @@ export default function App() {
           <Crown size={25} />
           <h3>Go Premium</h3>
           <p>Unlock more productions and upload your own songs.</p>
-          <button onClick={() => setPage("Subscriptions")}>Explore Premium</button>
+          <button onClick={() => setPage("Subscriptions")}>
+            Explore Premium
+          </button>
         </div>
 
         <div className="sidebar-footer">YOUR VOICE. YOUR MUSIC.</div>
       </aside>
 
-      {mobileMenu && <div className="menu-overlay" onClick={() => setMobileMenu(false)} />}
+      {mobileMenu && (
+        <div
+          className="menu-overlay"
+          onClick={() => setMobileMenu(false)}
+        />
+      )}
 
       <main className="main-area">
         <header className="topbar">
-          <button className="menu-button" onClick={() => setMobileMenu(true)}><Menu /></button>
-          <div className="breadcrumb">DAMMY VIBES <span>›</span> {page.toUpperCase()}</div>
+          <button
+            className="menu-button"
+            onClick={() => setMobileMenu(true)}
+            aria-label="Open menu"
+          >
+            <Menu />
+          </button>
+
+          <div className="breadcrumb">
+            DAMMY VIBES <span>›</span> {page.toUpperCase()}
+          </div>
+
           <div className="profile">
             <div className="online-dot" />
             <span>ARTIST ACCOUNT</span>
@@ -95,37 +373,72 @@ export default function App() {
         <div className="page-content">
           <section className="welcome">
             <div>
-              <div className="eyebrow"><Sparkles size={15} /> AI MUSIC PRODUCTION PLATFORM</div>
-              <h1>{page === "Home" ? "Create Music Without Limits." : page}</h1>
+              <div className="eyebrow">
+                <Sparkles size={15} /> AI MUSIC PRODUCTION PLATFORM
+              </div>
+
+              <h1>
+                {page === "Home"
+                  ? "Create Music Without Limits."
+                  : page}
+              </h1>
+
               <p>Your voice. Your music. Our AI magic.</p>
             </div>
-            <div className="welcome-mark"><AudioLines size={55} /></div>
+
+            <div className="welcome-mark">
+              <AudioLines size={55} />
+            </div>
           </section>
 
-          {page === "Home" || page === "Studio" ? (
+          {page === "Studio" ? (
+            <VoiceRecorder />
+          ) : page === "Home" ? (
             <>
               <section className="studio-panel">
                 <div className="section-heading">
                   <div>
                     <span className="eyebrow">YOUR CREATIVE SPACE</span>
                     <h2>AI Music Production Studio</h2>
-                    <p>Turn your vocals into a complete musical production.</p>
+                    <p>
+                      Turn your vocals into a complete musical production.
+                    </p>
                   </div>
-                  <span className="status-pill"><span /> STUDIO READY</span>
+
+                  <span className="status-pill">
+                    <span /> STUDIO READY
+                  </span>
                 </div>
 
                 <div className="workflow-grid">
-                  <button className="workflow-card" onClick={() => setPage("Studio")}>
-                    <div className="workflow-icon"><Mic size={27} /></div>
+                  <button
+                    className="workflow-card"
+                    onClick={() => setPage("Studio")}
+                  >
+                    <div className="workflow-icon">
+                      <Mic size={27} />
+                    </div>
                     <h3>Voice First</h3>
-                    <p>Record your vocals. Let AI analyse them and create a matching beat.</p>
-                    <span>START WITH VOICE <span>→</span></span>
+                    <p>
+                      Record your vocals. Let AI analyse them and create a
+                      matching beat.
+                    </p>
+                    <span>START WITH VOICE →</span>
                   </button>
-                  <button className="workflow-card" onClick={() => setPage("Studio")}>
-                    <div className="workflow-icon gold"><Music2 size={27} /></div>
+
+                  <button
+                    className="workflow-card"
+                    onClick={() => setPage("Studio")}
+                  >
+                    <div className="workflow-icon gold">
+                      <Music2 size={27} />
+                    </div>
                     <h3>Beat First</h3>
-                    <p>Create an original instrumental, then record your vocals over it.</p>
-                    <span>CREATE A BEAT <span>→</span></span>
+                    <p>
+                      Create an original instrumental, then record your
+                      vocals over it.
+                    </p>
+                    <span>CREATE A BEAT →</span>
                   </button>
                 </div>
 
@@ -139,23 +452,54 @@ export default function App() {
                   </div>
 
                   <label className="field-label">SELECT MUSIC GENRE</label>
-                  <select value={genre} onChange={(e) => setGenre(e.target.value)}>
-                    {["Afrobeats", "Afropop", "Amapiano", "Hip-hop", "R&B", "Gospel", "Dancehall", "Afro-fusion"].map((g) => (
-                      <option key={g}>{g}</option>
+
+                  <select
+                    value={genre}
+                    onChange={(event) => setGenre(event.target.value)}
+                  >
+                    {[
+                      "Afrobeats",
+                      "Afropop",
+                      "Amapiano",
+                      "Hip-hop",
+                      "R&B",
+                      "Gospel",
+                      "Dancehall",
+                      "Afro-fusion"
+                    ].map((item) => (
+                      <option key={item}>{item}</option>
                     ))}
                   </select>
 
                   <div className="record-area">
-                    <div className="record-circle"><Mic size={32} /></div>
+                    <div className="record-circle">
+                      <Mic size={32} />
+                    </div>
                     <h3>Bring Your Voice to Life</h3>
-                    <p>Record your vocals using your phone microphone or upload an existing recording with Premium.</p>
-                    <button className="primary-button" onClick={() => setPage("Studio")}><Mic size={18} /> Open Recording Studio</button>
-                    <button className="secondary-button" onClick={() => setPage("Subscriptions")}><Upload size={17} /> Upload Audio — Premium</button>
+                    <p>
+                      Record your vocals using your phone microphone or upload
+                      an existing recording with Premium.
+                    </p>
+                    <button
+                      className="primary-button"
+                      onClick={() => setPage("Studio")}
+                    >
+                      <Mic size={18} /> Open Recording Studio
+                    </button>
+                    <button
+                      className="secondary-button"
+                      onClick={() => setPage("Subscriptions")}
+                    >
+                      <Upload size={17} /> Upload Audio — Premium
+                    </button>
                   </div>
 
                   <div className="production-note">
                     <Headphones size={17} />
-                    <span>Your original voice stays yours. AI enhancement is designed to preserve your vocal identity.</span>
+                    <span>
+                      Your original voice stays yours. AI enhancement is
+                      designed to preserve your vocal identity.
+                    </span>
                   </div>
                 </div>
               </section>
@@ -163,21 +507,36 @@ export default function App() {
               <section className="bottom-grid">
                 <div className="content-panel">
                   <div className="section-heading">
-                    <div><h2>My Productions</h2><p>Your latest studio activity.</p></div>
-                    <button className="text-button" onClick={() => setPage("My Songs")}>View all →</button>
+                    <div>
+                      <h2>My Productions</h2>
+                      <p>Your latest studio activity.</p>
+                    </div>
+                    <button
+                      className="text-button"
+                      onClick={() => setPage("My Songs")}
+                    >
+                      View all →
+                    </button>
                   </div>
+
                   <div className="empty-state">
                     <div><Disc3 size={30} /></div>
                     <h3>Your music journey starts here</h3>
                     <p>Your completed productions will appear here.</p>
                   </div>
                 </div>
+
                 <div className="content-panel plan-panel">
                   <Crown size={25} />
                   <h3>Your Artist Plan</h3>
                   <span>FREE STARTER</span>
-                  <p>Start creating and explore the studio. Upgrade when you're ready for more.</p>
-                  <button onClick={() => setPage("Subscriptions")}>View Plans</button>
+                  <p>
+                    Start creating and explore the studio. Upgrade when you're
+                    ready for more.
+                  </p>
+                  <button onClick={() => setPage("Subscriptions")}>
+                    View Plans
+                  </button>
                 </div>
               </section>
             </>
@@ -185,14 +544,22 @@ export default function App() {
             <section className="content-panel secondary-page">
               <div className="secondary-icon"><Music2 size={35} /></div>
               <h2>{page}</h2>
-              <p>This section is part of the DAMMY VIBES studio. We're building it step by step.</p>
-              <button className="primary-button" onClick={() => setPage("Home")}><Home size={17} /> Back to Home</button>
+              <p>
+                This section is part of the DAMMY VIBES studio. We're building
+                it step by step.
+              </p>
+              <button
+                className="primary-button"
+                onClick={() => setPage("Home")}
+              >
+                <Home size={17} /> Back to Home
+              </button>
             </section>
           )}
 
           <footer className="main-footer">
             <span>© 2026 DAMMY VIBES MUSIC PRODUCTION STUDIO</span>
-            <span>BUILT FOR ARTISTS <span>✦</span></span>
+            <span>BUILT FOR ARTISTS ✦</span>
           </footer>
         </div>
       </main>
