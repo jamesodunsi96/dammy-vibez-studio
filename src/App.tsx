@@ -50,6 +50,9 @@ const [analysis, setAnalysis] = useState<{
   estimatedBpm: string;
 } | null>(null);
 const [analysing, setAnalysing] = useState(false);
+const [processing, setProcessing] = useState(false);
+const [enhancedAudioUrl, setEnhancedAudioUrl] = useState("");
+const [processingError, setProcessingError] = useState("");
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
