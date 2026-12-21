@@ -335,7 +335,55 @@ async function analyseAudio() {
             />
           ))}
         </div>
+<div className="upload-analysis">
+  <label className="field-label" htmlFor="vocal-upload">
+    UPLOAD YOUR VOCAL OR AUDIO
+  </label>
 
+  <input
+    id="vocal-upload"
+    type="file"
+    accept="audio/*"
+    onChange={(event) => {
+      const file = event.target.files?.[0];
+
+      if (file) {
+        setUploadedAudio(file);
+        setAnalysis(null);
+        setError("");
+        setPermissionMessage(`Selected: ${file.name}`);
+      }
+    }}
+  />
+
+  {uploadedAudio && (
+    <p className="recording-message">
+      Selected audio: {uploadedAudio.name}
+    </p>
+  )}
+
+  <button
+    className="primary-button"
+    onClick={analyseAudio}
+    disabled={analysing || (!recordingBlob && !uploadedAudio)}
+  >
+    <Sparkles size={18} />
+    {analysing ? "Analysing Audio..." : "Analyse My Audio"}
+  </button>
+
+  {analysis && (
+    <div className="analysis-results">
+      <h3>Vocal Analysis Report</h3>
+      <p>Duration: {analysis.duration}</p>
+      <p>Sample rate: {analysis.sampleRate}</p>
+      <p>Peak level: {analysis.peakLevel}</p>
+      <p>Average level: {analysis.averageLevel}</p>
+      <p>Estimated pitch: {analysis.estimatedPitch}</p>
+      <p>Musical key: {analysis.estimatedKey}</p>
+      <p>Tempo: {analysis.estimatedBpm}</p>
+    </div>
+  )}
+</div>
         {!recording && !recordingUrl && (
           <button className="primary-button" onClick={startRecording}>
             <Mic size={18} />
