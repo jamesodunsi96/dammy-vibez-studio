@@ -1,6 +1,8 @@
 import io
 import logging
+import subprocess
 
+import imageio_ffmpeg
 import numpy as np
 import soundfile as sf
 
@@ -105,11 +107,27 @@ async def enhance_vocal(file: UploadFile = File(...)):
         raise HTTPException(400, "The uploaded file is empty.")
 
     try:
-        audio, sample_rate = sf.read(
-            io.BytesIO(raw),
-            dtype="float32",
-            always_2d=True
-        )
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+
+conversion = subprocess.run(
+    [
+        ffmpeg,
+        "-i", "pipe:0",
+        "-f", "wav",
+        "-acodec", "pcm_s16le",
+        "pipe:1"
+    ],
+    input=raw,
+    capture_output=True,
+    check=True,
+    timeout=90
+)
+
+audio, sample_rate = sf.read(
+    io.BytesIO(conversion.stdout),
+    dtype="float32",
+    always_2d=True
+)
 
         if len(audio) < 100:
             raise ValueError("Audio is too short.")
