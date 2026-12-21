@@ -297,6 +297,63 @@ async function analyseAudio() {
     setAnalysing(false);
   }
 }
+  
+async function enhanceMyAudio() {
+  const audioFile = uploadedAudio || recordingBlob;
+
+  if (!audioFile) {
+    setProcessingError("Please record or upload audio first.");
+    return;
+  }
+
+  setProcessing(false);
+  setProcessingError("");
+  setProcessing(true);
+
+  try {
+    const formData = new FormData();
+
+    const fileToSend = new File(
+      [audioFile],
+      uploadedAudio?.name || "recorded-vocal.wav",
+      { type: audioFile.type || "audio/wav" }
+    );
+
+    formData.append("file", fileToSend);
+
+    const response = await fetch(
+      "https://dammy-vibez-audio-engine.onrender.com/enhance",
+      {
+        method: "POST",
+        body: formData
+      }
+    );
+
+    if (!response.ok) {
+      const message = await response.text();
+      throw new Error(message || "Audio processing failed.");
+    }
+
+    const audioBlob = await response.blob();
+    const newAudioUrl = URL.createObjectURL(audioBlob);
+
+    setEnhancedAudioUrl((previousUrl) => {
+      if (previousUrl) URL.revokeObjectURL(previousUrl);
+      return newAudioUrl;
+    });
+
+    setPermissionMessage("Audio enhancement completed. Listen to your enhanced vocals below.");
+  } catch (error) {
+    setProcessingError(
+      error instanceof Error
+        ? error.message
+        : "Something went wrong while processing your audio."
+    );
+  } finally {
+    setProcessing(false);
+  }
+}
+  
   function formatTime(seconds: number) {
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
