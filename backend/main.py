@@ -100,15 +100,15 @@ async def enhance_vocal(file: UploadFile = File(...)):
 
     raw = await file.read()
 
-    if len(raw) > 25 * 1024 * 1024:
+        if len(raw) > 25 * 1024 * 1024:
         raise HTTPException(413, "Maximum upload size is 25 MB.")
 
-        if not raw:
+    if not raw:
         raise HTTPException(400, "The uploaded file is empty.")
 
     try:
-        ffmpeg =
-imageio_ffmpeg.get_ffmpeg_exe()
+            ffmpeg =      
+    imageio_ffmpeg.get_ffmpeg_exe()
         conversion = subprocess.run(
             [
                 ffmpeg,
