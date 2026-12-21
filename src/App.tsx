@@ -470,6 +470,37 @@ async function enhanceMyAudio() {
       <p>Tempo: {analysis.estimatedBpm}</p>
     </div>
   )}
+  <button
+  className="primary-button"
+  onClick={enhanceMyAudio}
+  disabled={processing || (!recordingBlob && !uploadedAudio)}
+>
+  <Sparkles size={18} />
+  {processing ? "Enhancing Your Audio..." : "Enhance My Audio"}
+</button>
+
+{processingError && (
+  <p className="recording-error">{processingError}</p>
+)}
+
+{enhancedAudioUrl && (
+  <div className="recording-results">
+    <h3>Enhanced Vocal Preview</h3>
+
+    <audio controls preload="metadata" src={enhancedAudioUrl}>
+      Your browser does not support audio playback.
+    </audio>
+
+    <a
+      className="primary-button download-recording"
+      href={enhancedAudioUrl}
+      download="dammy-vibes-enhanced-vocal.wav"
+    >
+      <Download size={17} />
+      Download Enhanced Vocal
+    </a>
+  </div>
+)}
 </div>
         {!recording && !recordingUrl && (
           <button className="primary-button" onClick={startRecording}>
