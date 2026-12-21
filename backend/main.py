@@ -137,7 +137,7 @@ async def enhance_vocal(file: UploadFile = File(...)):
             }
         )
 
-        except Exception as error:
+            except Exception as error:
         logger.exception("Audio enhancement failed")
 
         raise HTTPException(
