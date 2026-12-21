@@ -79,9 +79,12 @@ const [analysing, setAnalysing] = useState(false);
     }
 
     recordingUrlRef.current = "";
-    setRecordingUrl("");
-    setDuration(0);
-    setError("");
+setRecordingUrl("");
+setRecordingBlob(null);
+setUploadedAudio(null);
+setAnalysis(null);
+setDuration(0);
+setError("");
   }
 
   async function startRecording() {
