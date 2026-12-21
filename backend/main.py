@@ -1,0 +1,144 @@
+
+import io
+
+import numpy as np
+import soundfile as sf
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from scipy.signal import butter, sosfiltfilt
+
+app = FastAPI(title="DAMMY VIBES Audio Engine")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/health")
+def health():
+    return {
+        "ok": True,
+        "service": "dammy-vibes-audio-engine"
+    }
+
+
+def enhance_audio(audio, sample_rate):
+    audio = audio.astype(np.float64)
+
+    # Remove very low-frequency rumble.
+    if sample_rate > 200:
+        cutoff = min(75, sample_rate * 0.1)
+        sos = butter(
+            2,
+            cutoff,
+            btype="highpass",
+            fs=sample_rate,
+            output="sos"
+        )
+
+        if len(audio) > 30:
+            audio = sosfiltfilt(sos, audio, axis=0)
+
+    # Gentle dynamic compression.
+    window = max(1, int(sample_rate * 0.05))
+
+    for channel in range(audio.shape[1]):
+        signal = audio[:, channel]
+        padded = np.pad(
+            signal ** 2,
+            (window, window),
+            mode="edge"
+        )
+
+        envelope = np.convolve(
+            padded,
+            np.ones(window) / window,
+            mode="same"
+        )[window:-window]
+
+        envelope = np.sqrt(np.maximum(envelope, 1e-12))
+
+        threshold = 10 ** (-18 / 20)
+        ratio = 3.0
+
+        gain = np.ones_like(envelope)
+        above = envelope > threshold
+
+        compressed_level = (
+            threshold
+            * (envelope[above] / threshold) ** (1 / ratio)
+        )
+
+        gain[above] = compressed_level / envelope[above]
+        audio[:, channel] = signal * gain
+
+    # Set final peak safely below digital clipping.
+    peak = np.max(np.abs(audio))
+
+    if peak > 0:
+        target_peak = 10 ** (-1 / 20)
+        audio *= min(1.0, target_peak / peak)
+
+    return np.clip(audio, -1.0, 1.0)
+
+
+@app.post("/enhance")
+async def enhance_vocal(file: UploadFile = File(...)):
+    if not file.filename:
+        raise HTTPException(400, "Please select an audio file.")
+
+    if file.content_type and not file.content_type.startswith("audio/"):
+        raise HTTPException(400, "Please upload an audio file.")
+
+    raw = await file.read()
+
+    if len(raw) > 25 * 1024 * 1024:
+        raise HTTPException(413, "Maximum upload size is 25 MB.")
+
+    if not raw:
+        raise HTTPException(400, "The uploaded file is empty.")
+
+    try:
+        audio, sample_rate = sf.read(
+            io.BytesIO(raw),
+            dtype="float32",
+            always_2d=True
+        )
+
+        if len(audio) < 100:
+            raise ValueError("Audio is too short.")
+
+        processed = enhance_audio(audio, sample_rate)
+
+        output = io.BytesIO()
+
+        sf.write(
+            output,
+            processed,
+            sample_rate,
+            format="WAV",
+            subtype="PCM_16"
+        )
+
+        output.seek(0)
+
+        return StreamingResponse(
+            output,
+            media_type="audio/wav",
+            headers={
+                "Content-Disposition":
+                'attachment; filename="dammy-vibes-enhanced.wav"'
+            }
+        )
+
+    except Exception as error:
+        raise HTTPException(
+            400,
+            "Audio processing failed. Try a WAV or supported audio file."
+        ) from error
+        
