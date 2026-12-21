@@ -90,6 +90,7 @@ def enhance_audio(audio, sample_rate):
     return np.clip(audio, -1.0, 1.0)
 
 
+
 @app.post("/enhance")
 async def enhance_vocal(file: UploadFile = File(...)):
     if not file.filename:
@@ -100,15 +101,15 @@ async def enhance_vocal(file: UploadFile = File(...)):
 
     raw = await file.read()
 
-        if len(raw) > 25 * 1024 * 1024:
+    if len(raw) > 25 * 1024 * 1024:
         raise HTTPException(413, "Maximum upload size is 25 MB.")
 
     if not raw:
         raise HTTPException(400, "The uploaded file is empty.")
 
     try:
-            ffmpeg =      
-    imageio_ffmpeg.get_ffmpeg_exe()
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+
         conversion = subprocess.run(
             [
                 ffmpeg,
@@ -162,3 +163,4 @@ async def enhance_vocal(file: UploadFile = File(...)):
             400,
             "Audio processing failed. Try a WAV or supported audio file."
         ) from error
+
