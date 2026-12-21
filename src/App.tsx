@@ -73,7 +73,13 @@ const [analysing, setAnalysing] = useState(false);
       }
     };
   }, []);
-
+useEffect(() => {
+  return () => {
+    if (uploadedAudioUrl) {
+      URL.revokeObjectURL(uploadedAudioUrl);
+    }
+  };
+}, [uploadedAudioUrl]);
   function clearRecording() {
     if (recordingUrl) {
       URL.revokeObjectURL(recordingUrl);
