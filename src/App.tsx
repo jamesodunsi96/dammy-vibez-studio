@@ -234,7 +234,7 @@ async function analyseAudio() {
     const averageDb = 20 * Math.log10(Math.max(rms, 0.000001));
     const silencePercent = (silentSamples / channel.length) * 100;
 
-    // Estimate the dominant vocal pitch using autocorrelation.
+    // Estimate tempo from changes in short-term audio energy.
     const frameSize = Math.min(8192, channel.length);
     const start = Math.max(
       0,
