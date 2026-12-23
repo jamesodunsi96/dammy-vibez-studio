@@ -109,9 +109,7 @@ async def enhance_vocal(file: UploadFile = File(...)):
 
     try:
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-
-        
-                conversion = subprocess.run(
+conversion = subprocess.run(
             [
                 ffmpeg,
                 "-i", "pipe:0",
