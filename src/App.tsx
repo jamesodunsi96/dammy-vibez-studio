@@ -191,6 +191,7 @@ setError("");
     setRecording(false);
     setPermissionMessage("Recording completed. You can now listen to your vocals.");
   }
+
 async function analyseAudio() {
   const audioFile = uploadedAudio || recordingBlob;
 
@@ -231,51 +232,111 @@ async function analyseAudio() {
     const rms = Math.sqrt(sumSquares / channel.length);
     const peakDb = 20 * Math.log10(Math.max(peak, 0.000001));
     const averageDb = 20 * Math.log10(Math.max(rms, 0.000001));
-
     const silencePercent = (silentSamples / channel.length) * 100;
 
-    let pitchResult = "Not detected";
-
+    // Estimate the dominant vocal pitch using autocorrelation.
     const frameSize = Math.min(8192, channel.length);
-    const start = Math.max(0, Math.floor(channel.length / 3));
+    const start = Math.max(
+      0,
+      Math.floor((channel.length - frameSize) / 2)
+    );
+    const frame = channel.slice(start, start + frameSize);
 
-    if (frameSize >= 2048) {
-      const frame = channel.slice(start, start + frameSize);
+    let bestOffset = 0;
+    let bestCorrelation = 0;
 
-      let bestOffset = 0;
-      let bestCorrelation = 0;
+    const minOffset = Math.max(1, Math.floor(sampleRate / 700));
+    const maxOffset = Math.min(
+      Math.floor(sampleRate / 70),
+      frame.length - 1
+    );
 
-      for (
-        let offset = Math.floor(sampleRate / 800);
-        offset <= Math.floor(sampleRate / 70);
-        offset++
-      ) {
-        let correlation = 0;
+    for (let offset = minOffset; offset <= maxOffset; offset++) {
+      let correlation = 0;
+      let energy = 0;
 
-        for (let i = 0; i < frame.length - offset; i += 4) {
-          correlation += frame[i] * frame[i + offset];
-        }
-
-        correlation /= frame.length;
-
-        if (correlation > bestCorrelation) {
-          bestCorrelation = correlation;
-          bestOffset = offset;
-        }
+      for (let i = 0; i < frame.length - offset; i += 2) {
+        correlation += frame[i] * frame[i + offset];
+        energy += frame[i] * frame[i];
       }
 
-      if (bestOffset > 0 && bestCorrelation > 0.00001) {
-        const frequency = sampleRate / bestOffset;
-        pitchResult = `${frequency.toFixed(1)} Hz`;
+      const normalized = correlation / Math.max(energy, 0.000001);
+
+      if (normalized > bestCorrelation) {
+        bestCorrelation = normalized;
+        bestOffset = offset;
       }
     }
 
-    const keyNames = [
+    let pitchResult = "Not detected";
+    let estimatedKey = "Not enough reliable pitch information";
+
+    const pitchClasses = [
       "C", "C♯", "D", "D♯", "E", "F",
       "F♯", "G", "G♯", "A", "A♯", "B"
     ];
 
-    const estimatedKey = "Requires deeper musical analysis";
+    if (bestOffset > 0 && bestCorrelation > 0.55) {
+      const frequency = sampleRate / bestOffset;
+      pitchResult = `${frequency.toFixed(1)} Hz`;
+
+      const midiNote = Math.round(
+        69 + 12 * Math.log2(frequency / 440)
+      );
+
+      estimatedKey = `${pitchClasses[
+        ((midiNote % 12) + 12) % 12
+      ]} (pitch estimate only)`;
+    }
+
+    // Estimate tempo from changes in short-term audio energy.
+    const windowSize = 1024;
+    const hopSize = 512;
+    const energyEnvelope: number[] = [];
+
+    for (
+      let position = 0;
+      position + windowSize < channel.length;
+      position += hopSize
+    ) {
+      let energy = 0;
+
+      for (let i = 0; i < windowSize; i++) {
+        energy += channel[position + i] ** 2;
+      }
+
+      energyEnvelope.push(Math.sqrt(energy / windowSize));
+    }
+
+    const onsetStrength = energyEnvelope.map((value, index) =>
+      Math.max(0, value - (energyEnvelope[index - 1] || 0))
+    );
+
+    const framesPerSecond = sampleRate / hopSize;
+    let bestTempo = 0;
+    let bestTempoScore = 0;
+
+    for (let bpm = 60; bpm <= 180; bpm++) {
+      const lag = Math.round((60 / bpm) * framesPerSecond);
+
+      if (lag >= onsetStrength.length) continue;
+
+      let score = 0;
+
+      for (let i = lag; i < onsetStrength.length; i++) {
+        score += onsetStrength[i] * onsetStrength[i - lag];
+      }
+
+      if (score > bestTempoScore) {
+        bestTempoScore = score;
+        bestTempo = bpm;
+      }
+    }
+
+    const estimatedBpm =
+      bestTempoScore > 0.000001
+        ? `${bestTempo} BPM (rough estimate)`
+        : "Not detected";
 
     setAnalysis({
       duration: `${audioBuffer.duration.toFixed(1)} seconds`,
@@ -284,20 +345,22 @@ async function analyseAudio() {
       averageLevel: `${averageDb.toFixed(1)} dB`,
       estimatedPitch: pitchResult,
       estimatedKey,
-      estimatedBpm: "Not available yet"
+      estimatedBpm
     });
 
     setPermissionMessage(
-      `Audio analysis completed. Approximately ${silencePercent.toFixed(1)}% of the recording is near silence.`
+      `Analysis completed. Approximately ${silencePercent.toFixed(1)}% of the recording is near silence.`
     );
   } catch {
-    setError("We couldn't analyse this audio format. Try another recording or audio file.");
+    setError(
+      "We couldn't analyse this audio. Try recording again."
+    );
   } finally {
     await audioContext?.close();
     setAnalysing(false);
   }
 }
-  
+
 async function enhanceMyAudio() {
   const audioFile = uploadedAudio || recordingBlob;
 
