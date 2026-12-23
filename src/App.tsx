@@ -233,62 +233,97 @@ async function analyseAudio() {
     const peakDb = 20 * Math.log10(Math.max(peak, 0.000001));
     const averageDb = 20 * Math.log10(Math.max(rms, 0.000001));
     const silencePercent = (silentSamples / channel.length) * 100;
+    // Estimate vocal pitch from five sections of the recording.
+    const pitchClasses = [
+      "C", "C♯", "D", "D♯", "E", "F",
+      "F♯", "G", "G♯", "A", "A♯", "B"
+    ];
 
-    // Estimate tempo from changes in short-term audio energy.
-    const frameSize = Math.min(8192, channel.length);
-    const start = Math.max(
-      0,
-      Math.floor((channel.length - frameSize) / 2)
-    );
-    const frame = channel.slice(start, start + frameSize);
+    const detectedPitches: number[] = [];
+    const pitchClassCounts = new Array(12).fill(0);
+    const pitchFrameSize = 4096;
 
-    let bestOffset = 0;
-    let bestCorrelation = 0;
+    if (channel.length >= pitchFrameSize) {
+      const minPitchOffset = Math.max(1, Math.floor(sampleRate / 700));
+      const maxPitchOffset = Math.min(
+        Math.floor(sampleRate / 70),
+        pitchFrameSize - 1
+      );
 
-    const minOffset = Math.max(1, Math.floor(sampleRate / 700));
-    const maxOffset = Math.min(
-      Math.floor(sampleRate / 70),
-      frame.length - 1
-    );
+      for (let section = 0; section < 5; section++) {
+        const sectionStart = Math.floor(
+          (channel.length - pitchFrameSize) * (section / 4)
+        );
 
-    for (let offset = minOffset; offset <= maxOffset; offset++) {
-      let correlation = 0;
-      let energy = 0;
+        const frame = channel.slice(
+          sectionStart,
+          sectionStart + pitchFrameSize
+        );
 
-      for (let i = 0; i < frame.length - offset; i += 2) {
-        correlation += frame[i] * frame[i + offset];
-        energy += frame[i] * frame[i];
-      }
+        let bestPitchOffset = 0;
+        let bestPitchCorrelation = 0;
 
-      const normalized = correlation / Math.max(energy, 0.000001);
+        for (
+          let offset = minPitchOffset;
+          offset <= maxPitchOffset;
+          offset++
+        ) {
+          let correlation = 0;
+          let energy = 0;
 
-      if (normalized > bestCorrelation) {
-        bestCorrelation = normalized;
-        bestOffset = offset;
+          for (let i = 0; i < frame.length - offset; i += 2) {
+            correlation += frame[i] * frame[i + offset];
+            energy += frame[i] * frame[i];
+          }
+
+          const normalized =
+            correlation / Math.max(energy, 0.000001);
+
+          if (normalized > bestPitchCorrelation) {
+            bestPitchCorrelation = normalized;
+            bestPitchOffset = offset;
+          }
+        }
+
+        if (bestPitchOffset > 0 && bestPitchCorrelation > 0.55) {
+          const frequency = sampleRate / bestPitchOffset;
+
+          if (frequency >= 70 && frequency <= 700) {
+            detectedPitches.push(frequency);
+
+            const midiNote = Math.round(
+              69 + 12 * Math.log2(frequency / 440)
+            );
+
+            const pitchClass = ((midiNote % 12) + 12) % 12;
+            pitchClassCounts[pitchClass]++;
+          }
+        }
       }
     }
 
     let pitchResult = "Not detected";
     let estimatedKey = "Not enough reliable pitch information";
 
-    const pitchClasses = [
-      "C", "C♯", "D", "D♯", "E", "F",
-      "F♯", "G", "G♯", "A", "A♯", "B"
-    ];
+    if (detectedPitches.length > 0) {
+      detectedPitches.sort((a, b) => a - b);
 
-    if (bestOffset > 0 && bestCorrelation > 0.55) {
-      const frequency = sampleRate / bestOffset;
-      pitchResult = `${frequency.toFixed(1)} Hz`;
+      const middle = Math.floor(detectedPitches.length / 2);
 
-      const midiNote = Math.round(
-        69 + 12 * Math.log2(frequency / 440)
+      const medianPitch =
+        detectedPitches.length % 2 === 0
+          ? (detectedPitches[middle - 1] + detectedPitches[middle]) / 2
+          : detectedPitches[middle];
+
+      pitchResult = `${medianPitch.toFixed(1)} Hz (median estimate)`;
+
+      const strongestPitchClass = pitchClassCounts.indexOf(
+        Math.max(...pitchClassCounts)
       );
 
-      estimatedKey = `${pitchClasses[
-        ((midiNote % 12) + 12) % 12
-      ]} (pitch estimate only)`;
+      estimatedKey =
+        `${pitchClasses[strongestPitchClass]} (dominant pitch estimate, not confirmed song key)`;
     }
-
     // Estimate tempo from changes in short-term audio energy.
     const windowSize = 1024;
     const hopSize = 512;
