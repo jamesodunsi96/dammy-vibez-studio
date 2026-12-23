@@ -147,10 +147,11 @@ async def enhance_vocal(file: UploadFile = File(...)):
         conversion = subprocess.run(
             [
                 ffmpeg,
-                "-i", "pipe:0",
-                "-f", "wav",
-                "-acodec", "pcm_s16le",
-                "pipe:1"
+                   "-i", "pipe:0",
+                   "-af", "afftdn=nf=-25:tn=1",
+                   "-f", "wav",
+                   "-acodec", "pcm_s16le",
+                   "pipe:1"
             ],
             input=raw,
             capture_output=True,
