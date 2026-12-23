@@ -30,28 +30,57 @@ def health():
     }
 
 
+
 def enhance_audio(audio, sample_rate):
     audio = audio.astype(np.float64)
 
-    # Remove very low-frequency rumble.
-    if sample_rate > 200:
+    # 1. Remove low-frequency rumble.
+    if sample_rate > 200 and len(audio) > 30:
         cutoff = min(75, sample_rate * 0.1)
         sos = butter(
-            2,
-            cutoff,
+            2, cutoff,
             btype="highpass",
             fs=sample_rate,
             output="sos"
         )
+        audio = sosfiltfilt(sos, audio, axis=0)
 
-        if len(audio) > 30:
-            audio = sosfiltfilt(sos, audio, axis=0)
+    # 2. Gently reduce muddy frequencies.
+    if sample_rate > 1000 and len(audio) > 100:
+        low = min(250, sample_rate * 0.08)
+        high = min(450, sample_rate * 0.15)
 
-    # Gentle dynamic compression.
+        if high > low:
+            sos = butter(
+                2, [low, high],
+                btype="bandpass",
+                fs=sample_rate,
+                output="sos"
+            )
+            muddy = sosfiltfilt(sos, audio, axis=0)
+            audio -= 0.12 * muddy
+
+    # 3. Add gentle vocal presence and clarity.
+    if sample_rate > 10000 and len(audio) > 100:
+        low = 3000
+        high = min(5000, sample_rate * 0.45)
+
+        if high > low:
+            sos = butter(
+                2, [low, high],
+                btype="bandpass",
+                fs=sample_rate,
+                output="sos"
+            )
+            presence = sosfiltfilt(sos, audio, axis=0)
+            audio += 0.10 * presence
+
+    # 4. Smooth dynamic compression.
     window = max(1, int(sample_rate * 0.05))
 
     for channel in range(audio.shape[1]):
         signal = audio[:, channel]
+
         padded = np.pad(
             signal ** 2,
             (window, window),
@@ -66,30 +95,36 @@ def enhance_audio(audio, sample_rate):
 
         envelope = np.sqrt(np.maximum(envelope, 1e-12))
 
-        threshold = 10 ** (-18 / 20)
-        ratio = 3.0
+        threshold = 10 ** (-20 / 20)
+        ratio = 2.5
 
         gain = np.ones_like(envelope)
         above = envelope > threshold
 
-        compressed_level = (
-            threshold
-            * (envelope[above] / threshold) ** (1 / ratio)
+        compressed = (
+            threshold *
+            (envelope[above] / threshold) ** (1 / ratio)
         )
 
-        gain[above] = compressed_level / envelope[above]
+        gain[above] = compressed / envelope[above]
         audio[:, channel] = signal * gain
 
-    # Set final peak safely below digital clipping.
+    # 5. Gentle volume correction, without excessive boosting.
+    rms = np.sqrt(np.mean(audio ** 2))
+
+    if rms > 1e-4:
+        target_rms = 10 ** (-22 / 20)
+        makeup_gain = min(1.5, target_rms / rms)
+        audio *= makeup_gain
+
+    # 6. Final peak protection.
     peak = np.max(np.abs(audio))
 
     if peak > 0:
-        target_peak = 10 ** (-1 / 20)
-        audio *= min(1.0, target_peak / peak)
+        ceiling = 10 ** (-1.5 / 20)
+        audio *= min(1.0, ceiling / peak)
 
     return np.clip(audio, -1.0, 1.0)
-
-
 
 @app.post("/enhance")
 async def enhance_vocal(file: UploadFile = File(...)):
