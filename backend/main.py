@@ -139,7 +139,38 @@ def enhance_audio(audio, sample_rate):
         ceiling = 10 ** (-1.5 / 20)
         audio *= min(1.0, ceiling / peak)
 
+    
+    # 9. Subtle studio reverb.
+    wet = np.zeros_like(audio)
+
+    for delay_ms, decay in [(35, 0.16), (55, 0.10), (80, 0.06)]:
+        delay_samples = int(sample_rate * delay_ms / 1000)
+
+        if delay_samples < len(audio):
+            wet[delay_samples:] += (
+                audio[:-delay_samples] * decay
+            )
+
+    # 10. Gentle stereo-safe delay.
+    echo_samples = int(sample_rate * 0.18)
+
+    if echo_samples < len(audio):
+        wet[echo_samples:] += (
+            audio[:-echo_samples] * 0.10
+        )
+
+    # Keep effects subtle and preserve the dry vocal.
+    audio = (audio * 0.88) + (wet * 0.45)
+
+    # 11. Final peak protection.
+    peak = np.max(np.abs(audio))
+
+    if peak > 0:
+        ceiling = 10 ** (-1.5 / 20)
+        audio *= min(1.0, ceiling / peak)
+
     return np.clip(audio, -1.0, 1.0)
+
 
 
 @app.post("/enhance")
