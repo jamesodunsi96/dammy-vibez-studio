@@ -554,3 +554,216 @@ async def enhance_vocal(file: UploadFile = File(...)):
             "Audio processing failed. Try a WAV or supported audio file."
         ) from error
 
+import zipfile
+
+
+@app.post("/produce-song")
+async def produce_song(vocal: UploadFile = File(...)):
+    """
+    One-button Afrobeats production prototype.
+    Preserves the submitted vocal and creates a backing
+    track of the same duration.
+    """
+    if not vocal.filename:
+        raise HTTPException(400, "Please select your vocal recording.")
+
+    raw = await vocal.read()
+
+    if not raw:
+        raise HTTPException(400, "The vocal recording is empty.")
+
+    if len(raw) > 25 * 1024 * 1024:
+        raise HTTPException(413, "Maximum upload size is 25 MB.")
+
+    try:
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+
+        decoded = subprocess.run(
+            [
+                ffmpeg, "-i", "pipe:0",
+                "-f", "wav",
+                "-ac", "2",
+                "-ar", "22050",
+                "pipe:1"
+            ],
+            input=raw,
+            capture_output=True,
+            check=True,
+            timeout=90
+        )
+
+        voice, sr = sf.read(
+            io.BytesIO(decoded.stdout),
+            dtype="float32",
+            always_2d=True
+        )
+
+        duration = len(voice) / sr
+
+        if duration < 3:
+            raise HTTPException(
+                400, "Please provide at least 3 seconds of vocals."
+            )
+
+        if duration > 240:
+            raise HTTPException(
+                400, "Please keep this recording under 4 minutes."
+            )
+
+        # Enhance the original voice without replacing the singer.
+        enhanced_voice = enhance_audio(voice, sr).astype(np.float32)
+
+        # First Afrobeats prototype: drum-led, with restrained layers.
+        bpm = 104
+        beat_seconds = 60.0 / bpm
+        bar_seconds = beat_seconds * 4
+        total = len(voice)
+
+        beat = np.zeros((total, 2), dtype=np.float32)
+        rng = np.random.default_rng(24)
+
+        def add_sound(sound, start_seconds, level=1.0):
+            start = int(start_seconds * sr)
+            if start >= total or start < 0:
+                return
+
+            count = min(len(sound), total - start)
+            if count > 0:
+                beat[start:start + count] += (
+                    sound[:count, None] * level
+                )
+
+        def kick():
+            n = int(sr * 0.24)
+            t = np.arange(n) / sr
+            freq = 95 * np.exp(-t * 16) + 38
+            phase = 2 * np.pi * np.cumsum(freq) / sr
+            return np.sin(phase) * np.exp(-t * 17) * 0.8
+
+        def percussion(length=0.09, volume=0.16):
+            n = int(sr * length)
+            t = np.arange(n) / sr
+            noise = rng.normal(0, 1, n)
+            return noise * np.exp(-t * 45) * volume
+
+        def bass(freq):
+            n = int(sr * 0.28)
+            t = np.arange(n) / sr
+            envelope = np.exp(-t * 7)
+            return (
+                np.sin(2 * np.pi * freq * t)
+                * envelope * 0.16
+            )
+
+        # Arrangement changes across sections.
+        bars = int(np.ceil(duration / bar_seconds))
+
+        for bar in range(bars):
+            start = bar * bar_seconds
+            section = bar % 32
+
+            # Intro: percussion builds before the full groove.
+            intro = section < 4
+            verse = 4 <= section < 12 or 20 <= section < 28
+            chorus = 12 <= section < 20 or section >= 28
+
+            for beat_no in range(4):
+                moment = start + beat_no * beat_seconds
+
+                if not intro:
+                    if beat_no in (0, 2):
+                        add_sound(kick(), moment, 0.85)
+
+                    if beat_no == 3 and chorus:
+                        add_sound(
+                            kick(), moment + beat_seconds * 0.5, 0.55
+                        )
+
+                    if beat_no in (1, 3):
+                        add_sound(percussion(0.15, 0.22), moment)
+
+                # Shakers keep the groove moving without overcrowding.
+                for half in range(2):
+                    shaker_time = moment + half * beat_seconds * 0.5
+                    if not intro or bar % 2 == 1:
+                        add_sound(
+                            percussion(0.045, 0.055),
+                            shaker_time
+                        )
+
+            # A simple bass foundation enters after the intro.
+            if not intro:
+                bass_level = 0.75 if verse else 1.0
+                for beat_no in (0, 2):
+                    add_sound(
+                        bass(55.0),
+                        start + beat_no * beat_seconds,
+                        bass_level
+                    )
+
+            # Small fills at section boundaries.
+            if bar % 4 == 3:
+                fill_time = start + bar_seconds - 0.18
+                add_sound(percussion(0.16, 0.20), fill_time)
+
+        # Gentle fades and safe backing level.
+        fade = min(int(sr * 0.5), total // 2)
+        if fade > 0:
+            ramp = np.linspace(0, 1, fade, dtype=np.float32)
+            beat[:fade] *= ramp[:, None]
+            beat[-fade:] *= ramp[::-1, None]
+
+        peak = float(np.max(np.abs(beat)))
+        if peak > 0:
+            beat *= min(1.0, 0.65 / peak)
+
+        # Combine the preserved vocal and generated backing.
+        master = enhanced_voice * 0.90 + beat
+
+        peak = float(np.max(np.abs(master)))
+        if peak > 0.95:
+            master *= 0.95 / peak
+
+        master = np.clip(master, -1.0, 1.0)
+
+        # Return three separate files in one ZIP.
+        package = io.BytesIO()
+
+        with zipfile.ZipFile(
+            package, "w", compression=zipfile.ZIP_DEFLATED
+        ) as archive:
+            for filename, audio in [
+                ("Enhanced_Vocals.wav", enhanced_voice),
+                ("Afrobeats_Instrumental.wav", beat),
+                ("Final_Mixed_Song.wav", master)
+            ]:
+                audio_file = io.BytesIO()
+                sf.write(
+                    audio_file,
+                    audio,
+                    sr,
+                    format="WAV",
+                    subtype="PCM_16"
+                )
+                archive.writestr(filename, audio_file.getvalue())
+
+        package.seek(0)
+
+        return StreamingResponse(
+            package,
+            media_type="application/zip",
+            headers={
+                "Content-Disposition":
+                'attachment; filename="Dammy_Vibes_Production.zip"'
+            }
+        )
+
+    except HTTPException:
+        raise
+    except Exception as error:
+        logger.exception("Automatic song production failed")
+        raise HTTPException(
+            400,
+            "Song production failed. Please try another recording."
+        ) from error
+
