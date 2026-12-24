@@ -126,7 +126,90 @@ async def generate_instrumental(
         }
     )
 
+@app.post("/mix-song")
+async def mix_song(
+    vocal: UploadFile = File(...),
+    instrumental: UploadFile = File(...),
+    vocal_volume: float = Form(1.0),
+    beat_volume: float = Form(0.65)
+):
+    vocal_data = await vocal.read()
+    beat_data = await instrumental.read()
 
+    if not vocal_data or not beat_data:
+        raise HTTPException(400, "Both audio files are required.")
+
+    if len(vocal_data) > 25 * 1024 * 1024 or len(beat_data) > 25 * 1024 * 1024:
+        raise HTTPException(413, "Each audio file must be under 25 MB.")
+
+    if not 0 <= vocal_volume <= 2 or not 0 <= beat_volume <= 2:
+        raise HTTPException(400, "Volume must be between 0 and 2.")
+
+    try:
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+
+        def decode_audio(raw):
+            result = subprocess.run(
+                [
+                    ffmpeg, "-i", "pipe:0",
+                    "-f", "wav",
+                    "-ac", "2",
+                    "-ar", "44100",
+                    "pipe:1"
+                ],
+                input=raw,
+                capture_output=True,
+                check=True,
+                timeout=90
+            )
+
+            audio, _ = sf.read(
+                io.BytesIO(result.stdout),
+                dtype="float32",
+                always_2d=True
+            )
+            return audio
+
+        voice = decode_audio(vocal_data)
+        beat = decode_audio(beat_data)
+
+        total_length = max(len(voice), len(beat))
+
+        voice_mix = np.zeros((total_length, 2), dtype=np.float32)
+        beat_mix = np.zeros((total_length, 2), dtype=np.float32)
+
+        voice_mix[:len(voice)] = voice
+        beat_mix[:len(beat)] = beat
+
+        mixed = (
+            voice_mix * vocal_volume +
+            beat_mix * beat_volume
+        )
+
+        peak = np.max(np.abs(mixed))
+
+        if peak > 0.95:
+            mixed *= 0.95 / peak
+
+        output = io.BytesIO()
+        sf.write(output, mixed, 44100, format="WAV", subtype="PCM_16")
+        output.seek(0)
+
+        return StreamingResponse(
+            output,
+            media_type="audio/wav",
+            headers={
+                "Content-Disposition":
+                'attachment; filename="dammy-vibes-mixed-song.wav"'
+            }
+        )
+
+    except Exception as error:
+        logger.exception("Song mixing failed")
+        raise HTTPException(
+            400,
+            "Could not mix these audio files. Please try again."
+        ) from error
 
 def enhance_audio(audio, sample_rate):
     audio = audio.astype(np.float64)
