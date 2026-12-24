@@ -573,7 +573,6 @@ async function produceMySong() {
         <div className={`record-circle ${recording ? "is-recording" : ""}`}>
           <Mic size={34} />
         </div>
-
         <div className="record-timer">{formatTime(duration)}</div>
 
         <p>
@@ -594,6 +593,42 @@ async function produceMySong() {
             />
           ))}
         </div>
+        <div className="content-panel">
+  <span className="eyebrow">ONE-CLICK MUSIC PRODUCTION</span>
+  <h2>Produce My Song</h2>
+  <p>
+    Your voice leads. Our production engine creates the backing,
+    enhances your vocals and mixes your track automatically.
+  </p>
+
+  <button
+    className="primary-button"
+    onClick={produceMySong}
+    disabled={producingSong || (!recordingBlob && !uploadedAudio)}
+  >
+    <Sparkles size={18} />
+    {producingSong ? "Producing Your Song..." : "Produce My Song"}
+  </button>
+
+  {productionError && (
+    <p className="recording-error">{productionError}</p>
+  )}
+
+  {productionZipUrl && (
+    <div className="recording-results">
+      <h3>Your production is ready!</h3>
+      <p>Download your enhanced vocals, instrumental and final mix.</p>
+      <a
+        className="primary-button download-recording"
+        href={productionZipUrl}
+        download="Dammy_Vibes_Production.zip"
+      >
+        <Download size={17} />
+        Download My Production
+      </a>
+    </div>
+  )}
+</div>
 <div className="upload-analysis"> 
 <div className="content-panel">
   <span className="eyebrow">ORIGINAL BEAT CREATION</span>
