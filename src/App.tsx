@@ -31,7 +31,7 @@ type Page =
   | "Subscriptions"
   | "Admin Panel";
 
-function VoiceRecorder() {
+function VoiceRecorder({ genre }: { genre: string }) {
   const [recording, setRecording] = useState(false);
   const [recordingUrl, setRecordingUrl] = useState("");
   const [error, setError] = useState("");
@@ -776,9 +776,8 @@ export default function App() {
               <AudioLines size={55} />
             </div>
           </section>
-
-          {page === "Studio" ? (
-            <VoiceRecorder />
+{page === "Studio" ? (
+  <VoiceRecorder genre={genre} />
           ) : page === "Home" ? (
             <>
               <section className="studio-panel">
