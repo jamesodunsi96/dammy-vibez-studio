@@ -726,37 +726,27 @@ async def produce_song(vocal: UploadFile = File(...)):
 
         master = np.clip(master, -1.0, 1.0)
 
-        # Return three separate files in one ZIP.
-        package = io.BytesIO()
+        # Return the finished song as a playable WAV preview.
+output = io.BytesIO()
 
-        with zipfile.ZipFile(
-            package, "w", compression=zipfile.ZIP_DEFLATED
-        ) as archive:
-            for filename, audio in [
-                ("Enhanced_Vocals.wav", enhanced_voice),
-                ("Afrobeats_Instrumental.wav", beat),
-                ("Final_Mixed_Song.wav", master)
-            ]:
-                audio_file = io.BytesIO()
-                sf.write(
-                    audio_file,
-                    audio,
-                    sr,
-                    format="WAV",
-                    subtype="PCM_16"
-                )
-                archive.writestr(filename, audio_file.getvalue())
+sf.write(
+    output,
+    master,
+    sr,
+    format="WAV",
+    subtype="PCM_16"
+)
 
-        package.seek(0)
+output.seek(0)
 
-        return StreamingResponse(
-            package,
-            media_type="application/zip",
-            headers={
-                "Content-Disposition":
-                'attachment; filename="Dammy_Vibes_Production.zip"'
-            }
-        )
+return StreamingResponse(
+    output,
+    media_type="audio/wav",
+    headers={
+        "Content-Disposition":
+        'inline; filename="Dammy_Vibes_Final_Mix.wav"'
+    }
+)
 
     except HTTPException:
         raise
