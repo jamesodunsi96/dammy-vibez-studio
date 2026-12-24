@@ -78,8 +78,21 @@ def enhance_audio(audio, sample_rate):
         clarity = sosfiltfilt(sos, audio, axis=0)
         audio += 0.15 * clarity
 
-    # 5. Gentle dynamic compression.
-    window = max(1, int(sample_rate * 0.05))
+   
+    # 5. Vocal de-essing: gently control harsh S and SH frequencies.
+    if sample_rate > 10000 and len(audio) > 100:
+        sos = butter(
+            2, [5500, min(8500, sample_rate * 0.45)],
+            btype="bandpass",
+            fs=sample_rate,
+            output="sos"
+        )
+
+        sibilance = sosfiltfilt(sos, audio, axis=0)
+        audio -= 0.18 * sibilance
+
+    # 6. Smooth vocal compression.
+    window = max(1, int(sample_rate * 0.04))
 
     for channel in range(audio.shape[1]):
         signal = audio[:, channel]
@@ -98,8 +111,8 @@ def enhance_audio(audio, sample_rate):
 
         envelope = np.sqrt(np.maximum(envelope, 1e-12))
 
-        threshold = 10 ** (-20 / 20)
-        ratio = 2.5
+        threshold = 10 ** (-22 / 20)
+        ratio = 3.0
 
         gain = np.ones_like(envelope)
         above = envelope > threshold
@@ -112,14 +125,14 @@ def enhance_audio(audio, sample_rate):
         gain[above] = compressed / envelope[above]
         audio[:, channel] = signal * gain
 
-    # 6. Controlled loudness adjustment.
+    # 7. Controlled loudness adjustment.
     rms = np.sqrt(np.mean(audio ** 2))
 
     if rms > 1e-4:
         target_rms = 10 ** (-22 / 20)
         audio *= min(1.5, target_rms / rms)
 
-    # 7. Prevent digital clipping.
+    # 8. Final peak protection.
     peak = np.max(np.abs(audio))
 
     if peak > 0:
