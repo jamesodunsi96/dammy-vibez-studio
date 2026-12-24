@@ -497,7 +497,55 @@ async function generateInstrumental() {
     setGeneratingBeat(false);
   }
 }
+async function produceMySong() {
+  const audioFile = uploadedAudio || recordingBlob;
 
+  if (!audioFile) {
+    setProductionError("Please record or upload your vocals first.");
+    return;
+  }
+
+  setProducingSong(true);
+  setProductionError("");
+  setProductionZipUrl("");
+
+  try {
+    const formData = new FormData();
+
+    const file = new File(
+      [audioFile],
+      uploadedAudio?.name || "my-original-vocal.webm",
+      { type: audioFile.type || "audio/webm" }
+    );
+
+    formData.append("vocal", file);
+
+    const response = await fetch(
+      "https://dammy-vibez-audio-engine.onrender.com/produce-song",
+      {
+        method: "POST",
+        body: formData
+      }
+    );
+
+    if (!response.ok) {
+      const message = await response.text();
+      throw new Error(message || "Production failed. Please try again.");
+    }
+
+    const result = await response.blob();
+    const url = URL.createObjectURL(result);
+
+    setProductionZipUrl(url);
+    setPermissionMessage("Your production is ready. Download your three audio files.");
+  } catch (error) {
+    setProductionError(
+      error instanceof Error ? error.message : "Production failed."
+    );
+  } finally {
+    setProducingSong(false);
+  }
+}
   function formatTime(seconds: number) {
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
