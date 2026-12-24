@@ -457,6 +457,44 @@ async function enhanceMyAudio() {
   }
 }
   
+async function generateInstrumental() {
+  setGeneratingBeat(true);
+  setBeatError("");
+  setInstrumentalUrl("");
+
+  try {
+    const response = await fetch(
+      "https://dammy-vibez-audio-engine.onrender.com/generate-instrumental",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: new URLSearchParams({
+          bpm: String(bpm),
+          genre: genre,
+          duration: String(beatDuration)
+        })
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("Instrumental generation failed. Please try again.");
+    }
+
+    const audioBlob = await response.blob();
+    const audioUrl = URL.createObjectURL(audioBlob);
+
+    setInstrumentalUrl(audioUrl);
+  } catch (error) {
+    setBeatError(
+      error instanceof Error ? error.message : "Something went wrong."
+    );
+  } finally {
+    setGeneratingBeat(false);
+  }
+}
+
   function formatTime(seconds: number) {
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
