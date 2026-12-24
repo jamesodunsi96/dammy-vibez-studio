@@ -613,20 +613,30 @@ async function produceMySong() {
     <p className="recording-error">{productionError}</p>
   )}
 
-  {productionZipUrl && (
-    <div className="recording-results">
-      <h3>Your production is ready!</h3>
-      <p>Download your enhanced vocals, instrumental and final mix.</p>
-      <a
-        className="primary-button download-recording"
-        href={productionZipUrl}
-        download="Dammy_Vibes_Production.zip"
-      >
-        <Download size={17} />
-        Download My Production
-      </a>
-    </div>
-  )}
+  {productionAudioUrl && (
+  <div className="recording-results">
+    <h3>Your finished song is ready!</h3>
+    <p>Listen to your production before downloading.</p>
+
+    <audio
+      controls
+      preload="metadata"
+      src={productionAudioUrl}
+      style={{ width: "100%", marginTop: "12px" }}
+    >
+      Your browser does not support audio playback.
+    </audio>
+
+    <a
+      className="primary-button download-recording"
+      href={productionAudioUrl}
+      download="Dammy_Vibes_Final_Mix.wav"
+    >
+      <Download size={17} />
+      Download My Finished Song
+    </a>
+  </div>
+)}
 </div>
 <div className="upload-analysis"> 
 <div className="content-panel">
