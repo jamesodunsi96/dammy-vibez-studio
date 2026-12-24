@@ -726,27 +726,27 @@ async def produce_song(vocal: UploadFile = File(...)):
 
         master = np.clip(master, -1.0, 1.0)
 
-        # Return the finished song as a playable WAV preview.
-output = io.BytesIO()
+                # Return the finished song as a playable WAV preview.
+        output = io.BytesIO()
 
-sf.write(
-    output,
-    master,
-    sr,
-    format="WAV",
-    subtype="PCM_16"
-)
+        sf.write(
+            output,
+            master,
+            sr,
+            format="WAV",
+            subtype="PCM_16"
+        )
 
-output.seek(0)
+        output.seek(0)
 
-return StreamingResponse(
-    output,
-    media_type="audio/wav",
-    headers={
-        "Content-Disposition":
-        'inline; filename="Dammy_Vibes_Final_Mix.wav"'
-    }
-)
+        return StreamingResponse(
+            output,
+            media_type="audio/wav",
+            headers={
+                "Content-Disposition":
+                'inline; filename="Dammy_Vibes_Final_Mix.wav"'
+            }
+        )
 
     except HTTPException:
         raise
