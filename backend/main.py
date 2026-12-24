@@ -36,93 +36,221 @@ async def generate_instrumental(
     duration: int = Form(30)
 ):
     if bpm < 60 or bpm > 180:
-        raise HTTPException(status_code=400, detail="BPM must be between 60 and 180.")
+        raise HTTPException(400, "BPM must be between 60 and 180.")
 
-    if duration < 5 or duration > 45:
-        raise HTTPException(status_code=400, detail="Duration must be between 5 and 45 seconds.")
+    if duration not in [15, 30, 45]:
+        raise HTTPException(400, "Duration must be 15, 30 or 45 seconds.")
 
-    allowed_genres = [
+    genres = [
         "Afrobeats", "Afropop", "Amapiano", "Hip-hop",
         "R&B", "Gospel", "Dancehall", "Afro-fusion"
     ]
 
-    if genre not in allowed_genres:
-        raise HTTPException(status_code=400, detail="Unsupported genre.")
+    if genre not in genres:
+        raise HTTPException(400, "Unsupported genre.")
 
-    sample_rate = 22050
-    total_samples = sample_rate * duration
-    audio = np.zeros(total_samples, dtype=np.float32)
+    sr = 22050
+    total = int(sr * duration)
+    beat = 60.0 / bpm
+    step = beat / 4
 
-    beat_duration = 60.0 / bpm
-    bar_duration = beat_duration * 4
+    mix = np.zeros(total, dtype=np.float64)
+    rng = np.random.default_rng(12)
 
-    def add_tone(start, frequency, length, volume, decay=8):
-        start_sample = int(start * sample_rate)
-        count = min(int(length * sample_rate), total_samples - start_sample)
-
-        if count <= 0:
+    def add_sound(sound, start):
+        position = int(start * sr)
+        if position >= total or position < 0:
             return
+        length = min(len(sound), total - position)
+        if length > 0:
+            mix[position:position + length] += sound[:length]
 
-        t = np.arange(count) / sample_rate
-        envelope = np.exp(-decay * t)
-        tone = np.sin(2 * np.pi * frequency * t) * envelope * volume
+    def kick():
+        length = int(sr * 0.22)
+        t = np.arange(length) / sr
+        frequency = 90 * np.exp(-t * 18) + 42
+        phase = 2 * np.pi * np.cumsum(frequency) / sr
+        return np.sin(phase) * np.exp(-t * 19) * 0.9
 
-        audio[start_sample:start_sample + count] += tone.astype(np.float32)
+    def snare():
+        length = int(sr * 0.16)
+        t = np.arange(length) / sr
+        noise = rng.normal(0, 1, length)
+        envelope = np.exp(-t * 24)
+        tone = np.sin(2 * np.pi * 190 * t)
+        return (noise * 0.65 + tone * 0.35) * envelope * 0.32
 
-    def add_noise(start, length, volume, decay=20):
-        start_sample = int(start * sample_rate)
-        count = min(int(length * sample_rate), total_samples - start_sample)
+    def hat(open_hat=False):
+        length = int(sr * (0.13 if open_hat else 0.045))
+        t = np.arange(length) / sr
+        noise = rng.normal(0, 1, length)
+        decay = 18 if open_hat else 85
+        return noise * np.exp(-t * decay) * 0.12
 
-        if count <= 0:
-            return
+    def bass(freq):
+        length = int(sr * 0.34)
+        t = np.arange(length) / sr
+        envelope = np.minimum(t * 35, 1) * np.exp(-t * 3.5)
+        wave = (
+            np.sin(2 * np.pi * freq * t)
+            + 0.25 * np.sin(4 * np.pi * freq * t)
+        )
+        return wave * envelope * 0.35
 
-        t = np.arange(count) / sample_rate
-        envelope = np.exp(-decay * t)
-        noise = np.random.uniform(-1, 1, count) * envelope * volume
+    def chord(freqs):
+        length = int(sr * 0.85)
+        t = np.arange(length) / sr
+        envelope = np.minimum(t * 8, 1) * np.exp(-t * 1.7)
+        sound = sum(
+            np.sin(2 * np.pi * f * t) for f in freqs
+        ) / len(freqs)
+        return sound * envelope * 0.12
 
-        audio[start_sample:start_sample + count] += noise.astype(np.float32)
+    def pluck(freq):
+        length = int(sr * 0.30)
+        t = np.arange(length) / sr
+        envelope = np.exp(-t * 12)
+        wave = (
+            np.sin(2 * np.pi * freq * t)
+            + 0.25 * np.sin(4 * np.pi * freq * t)
+        )
+        return wave * envelope * 0.16
 
-    steps = int(np.ceil(duration / beat_duration))
+    # Chord progression and rhythm variation by genre.
+    progressions = {
+        "Afrobeats": [
+            [220, 261.63, 329.63],
+            [196, 246.94, 293.66],
+            [174.61, 220, 261.63],
+            [196, 246.94, 293.66]
+        ],
+        "Afropop": [
+            [261.63, 329.63, 392],
+            [220, 261.63, 329.63],
+            [174.61, 220, 261.63],
+            [196, 246.94, 293.66]
+        ],
+        "Amapiano": [
+            [220, 261.63, 329.63],
+            [174.61, 220, 261.63],
+            [196, 246.94, 293.66],
+            [220, 261.63, 329.63]
+        ],
+        "Hip-hop": [
+            [130.81, 164.81, 196],
+            [146.83, 174.61, 220],
+            [110, 130.81, 164.81],
+            [130.81, 164.81, 196]
+        ],
+        "R&B": [
+            [220, 261.63, 329.63],
+            [196, 246.94, 293.66],
+            [174.61, 220, 261.63],
+            [196, 246.94, 293.66]
+        ],
+        "Gospel": [
+            [261.63, 329.63, 392],
+            [220, 261.63, 329.63],
+            [174.61, 220, 261.63],
+            [196, 246.94, 293.66]
+        ],
+        "Dancehall": [
+            [220, 261.63, 329.63],
+            [196, 246.94, 293.66],
+            [220, 261.63, 329.63],
+            [174.61, 220, 261.63]
+        ],
+        "Afro-fusion": [
+            [220, 261.63, 329.63],
+            [174.61, 220, 261.63],
+            [196, 246.94, 293.66],
+            [220, 261.63, 329.63]
+        ]
+    }
 
-    for step in range(steps):
-        beat_time = step * beat_duration
-        position = step % 4
+    progression = progressions[genre]
 
-        # Kick drum pattern
-        if position == 0 or (genre in ["Afrobeats", "Amapiano", "Afro-fusion"] and position == 2):
-            add_tone(beat_time, 55, 0.25, 0.8, decay=12)
+    for bar in range(int(np.ceil(duration / (beat * 4)))):
+        bar_start = bar * beat * 4
+        chord_notes = progression[bar % len(progression)]
 
-        # Snare / clap
-        if position in [1, 3]:
-            add_noise(beat_time, 0.12, 0.22, decay=18)
+        add_sound(chord(chord_notes), bar_start)
 
-        # Hi-hat rhythm
-        add_noise(beat_time, 0.035, 0.08, decay=35)
-        add_noise(beat_time + beat_duration / 2, 0.025, 0.05, decay=40)
+        for beat_number in range(4):
+            t = bar_start + beat_number * beat
 
-    # Simple bass foundation
-    bass_notes = [55, 65.41, 73.42, 65.41]
+            # Kick patterns.
+            if genre == "Hip-hop":
+                if beat_number in [0, 2]:
+                    add_sound(kick(), t)
+            elif genre == "Amapiano":
+                if beat_number in [0, 2]:
+                    add_sound(kick(), t)
+                if beat_number == 3:
+                    add_sound(kick(), t + beat * 0.5)
+            else:
+                if beat_number in [0, 2]:
+                    add_sound(kick(), t)
+                if genre in ["Afrobeats", "Afro-fusion"] and beat_number == 3:
+                    add_sound(kick(), t + beat * 0.5)
 
-    for bar in range(int(np.ceil(duration / bar_duration))):
-        note = bass_notes[bar % len(bass_notes)]
-        start = bar * bar_duration
+            # Snare and clap-style backbeat.
+            if genre in ["Hip-hop", "R&B", "Gospel"]:
+                if beat_number in [1, 3]:
+                    add_sound(snare(), t)
+            else:
+                if beat_number in [1, 3]:
+                    add_sound(snare(), t)
 
-        add_tone(start, note, min(bar_duration * 0.7, duration - start), 0.16, decay=2)
+            # Bass notes.
+            if beat_number in [0, 2]:
+                bass_freq = chord_notes[0] / 2
+                add_sound(bass(bass_freq), t)
 
-    # Prevent clipping
-    peak = np.max(np.abs(audio))
+        # Hi-hats and small percussion.
+        for subdivision in range(8):
+            t = bar_start + subdivision * beat / 2
+
+            if genre == "Amapiano":
+                if subdivision in [1, 3, 5, 7]:
+                    add_sound(hat(), t)
+            elif genre == "Hip-hop":
+                if subdivision in [0, 2, 4, 6]:
+                    add_sound(hat(), t)
+            else:
+                add_sound(
+                    hat(open_hat=(subdivision == 7)),
+                    t
+                )
+
+        # A simple melodic phrase.
+        melody = [329.63, 392, 440, 392, 329.63, 293.66, 261.63, 293.66]
+
+        for note_index, frequency in enumerate(melody):
+            if note_index % 2 == bar % 2:
+                t = bar_start + note_index * beat / 2
+                add_sound(pluck(frequency), t)
+
+    # Gentle fade-in and fade-out.
+    fade_length = min(int(sr * 0.08), total // 2)
+    if fade_length > 0:
+        mix[:fade_length] *= np.linspace(0, 1, fade_length)
+        mix[-fade_length:] *= np.linspace(1, 0, fade_length)
+
+    peak = np.max(np.abs(mix))
     if peak > 0:
-        audio = audio / max(peak / 0.85, 1.0)
+        mix = mix / peak * 0.85
 
     output = io.BytesIO()
-    sf.write(output, audio, sample_rate, format="WAV")
+    sf.write(output, mix.astype(np.float32), sr, format="WAV")
     output.seek(0)
 
     return StreamingResponse(
         output,
         media_type="audio/wav",
         headers={
-            "Content-Disposition": 'attachment; filename="dammy-vibes-instrumental.wav"'
+            "Content-Disposition":
+            'attachment; filename="dammy-vibes-instrumental.wav"'
         }
     )
 
