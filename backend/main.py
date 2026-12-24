@@ -29,6 +29,103 @@ def health():
         "service": "dammy-vibes-audio-engine"
     }
 
+@app.post("/generate-instrumental")
+async def generate_instrumental(
+    bpm: int = Form(110),
+    genre: str = Form("Afrobeats"),
+    duration: int = Form(30)
+):
+    if bpm < 60 or bpm > 180:
+        raise HTTPException(status_code=400, detail="BPM must be between 60 and 180.")
+
+    if duration < 5 or duration > 45:
+        raise HTTPException(status_code=400, detail="Duration must be between 5 and 45 seconds.")
+
+    allowed_genres = [
+        "Afrobeats", "Afropop", "Amapiano", "Hip-hop",
+        "R&B", "Gospel", "Dancehall", "Afro-fusion"
+    ]
+
+    if genre not in allowed_genres:
+        raise HTTPException(status_code=400, detail="Unsupported genre.")
+
+    sample_rate = 22050
+    total_samples = sample_rate * duration
+    audio = np.zeros(total_samples, dtype=np.float32)
+
+    beat_duration = 60.0 / bpm
+    bar_duration = beat_duration * 4
+
+    def add_tone(start, frequency, length, volume, decay=8):
+        start_sample = int(start * sample_rate)
+        count = min(int(length * sample_rate), total_samples - start_sample)
+
+        if count <= 0:
+            return
+
+        t = np.arange(count) / sample_rate
+        envelope = np.exp(-decay * t)
+        tone = np.sin(2 * np.pi * frequency * t) * envelope * volume
+
+        audio[start_sample:start_sample + count] += tone.astype(np.float32)
+
+    def add_noise(start, length, volume, decay=20):
+        start_sample = int(start * sample_rate)
+        count = min(int(length * sample_rate), total_samples - start_sample)
+
+        if count <= 0:
+            return
+
+        t = np.arange(count) / sample_rate
+        envelope = np.exp(-decay * t)
+        noise = np.random.uniform(-1, 1, count) * envelope * volume
+
+        audio[start_sample:start_sample + count] += noise.astype(np.float32)
+
+    steps = int(np.ceil(duration / beat_duration))
+
+    for step in range(steps):
+        beat_time = step * beat_duration
+        position = step % 4
+
+        # Kick drum pattern
+        if position == 0 or (genre in ["Afrobeats", "Amapiano", "Afro-fusion"] and position == 2):
+            add_tone(beat_time, 55, 0.25, 0.8, decay=12)
+
+        # Snare / clap
+        if position in [1, 3]:
+            add_noise(beat_time, 0.12, 0.22, decay=18)
+
+        # Hi-hat rhythm
+        add_noise(beat_time, 0.035, 0.08, decay=35)
+        add_noise(beat_time + beat_duration / 2, 0.025, 0.05, decay=40)
+
+    # Simple bass foundation
+    bass_notes = [55, 65.41, 73.42, 65.41]
+
+    for bar in range(int(np.ceil(duration / bar_duration))):
+        note = bass_notes[bar % len(bass_notes)]
+        start = bar * bar_duration
+
+        add_tone(start, note, min(bar_duration * 0.7, duration - start), 0.16, decay=2)
+
+    # Prevent clipping
+    peak = np.max(np.abs(audio))
+    if peak > 0:
+        audio = audio / max(peak / 0.85, 1.0)
+
+    output = io.BytesIO()
+    sf.write(output, audio, sample_rate, format="WAV")
+    output.seek(0)
+
+    return StreamingResponse(
+        output,
+        media_type="audio/wav",
+        headers={
+            "Content-Disposition": 'attachment; filename="dammy-vibes-instrumental.wav"'
+        }
+    )
+
 
 
 def enhance_audio(audio, sample_rate):
