@@ -36,7 +36,7 @@ def enhance_audio(audio, sample_rate):
 
     # 1. Remove low-frequency rumble.
     if sample_rate > 200 and len(audio) > 30:
-        cutoff = min(75, sample_rate * 0.1)
+        cutoff = min(80, sample_rate * 0.1)
         sos = butter(
             2, cutoff,
             btype="highpass",
@@ -45,37 +45,40 @@ def enhance_audio(audio, sample_rate):
         )
         audio = sosfiltfilt(sos, audio, axis=0)
 
-    # 2. Gently reduce muddy frequencies.
+    # 2. Reduce muddy low-mid frequencies.
     if sample_rate > 1000 and len(audio) > 100:
-        low = min(250, sample_rate * 0.08)
-        high = min(450, sample_rate * 0.15)
+        sos = butter(
+            2, [200, 400],
+            btype="bandpass",
+            fs=sample_rate,
+            output="sos"
+        )
+        muddy = sosfiltfilt(sos, audio, axis=0)
+        audio -= 0.18 * muddy
 
-        if high > low:
-            sos = butter(
-                2, [low, high],
-                btype="bandpass",
-                fs=sample_rate,
-                output="sos"
-            )
-            muddy = sosfiltfilt(sos, audio, axis=0)
-            audio -= 0.12 * muddy
+    # 3. Add vocal body and warmth.
+    if sample_rate > 1000 and len(audio) > 100:
+        sos = butter(
+            2, [400, 1000],
+            btype="bandpass",
+            fs=sample_rate,
+            output="sos"
+        )
+        warmth = sosfiltfilt(sos, audio, axis=0)
+        audio += 0.06 * warmth
 
-    # 3. Add gentle vocal presence and clarity.
+    # 4. Improve vocal presence and clarity.
     if sample_rate > 10000 and len(audio) > 100:
-        low = 3000
-        high = min(5000, sample_rate * 0.45)
+        sos = butter(
+            2, [2500, min(5000, sample_rate * 0.4)],
+            btype="bandpass",
+            fs=sample_rate,
+            output="sos"
+        )
+        clarity = sosfiltfilt(sos, audio, axis=0)
+        audio += 0.15 * clarity
 
-        if high > low:
-            sos = butter(
-                2, [low, high],
-                btype="bandpass",
-                fs=sample_rate,
-                output="sos"
-            )
-            presence = sosfiltfilt(sos, audio, axis=0)
-            audio += 0.10 * presence
-
-    # 4. Smooth dynamic compression.
+    # 5. Gentle dynamic compression.
     window = max(1, int(sample_rate * 0.05))
 
     for channel in range(audio.shape[1]):
@@ -109,15 +112,14 @@ def enhance_audio(audio, sample_rate):
         gain[above] = compressed / envelope[above]
         audio[:, channel] = signal * gain
 
-    # 5. Gentle volume correction, without excessive boosting.
+    # 6. Controlled loudness adjustment.
     rms = np.sqrt(np.mean(audio ** 2))
 
     if rms > 1e-4:
         target_rms = 10 ** (-22 / 20)
-        makeup_gain = min(1.5, target_rms / rms)
-        audio *= makeup_gain
+        audio *= min(1.5, target_rms / rms)
 
-    # 6. Final peak protection.
+    # 7. Prevent digital clipping.
     peak = np.max(np.abs(audio))
 
     if peak > 0:
@@ -125,6 +127,7 @@ def enhance_audio(audio, sample_rate):
         audio *= min(1.0, ceiling / peak)
 
     return np.clip(audio, -1.0, 1.0)
+
 
 @app.post("/enhance")
 async def enhance_vocal(file: UploadFile = File(...)):
