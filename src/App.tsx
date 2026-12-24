@@ -507,7 +507,7 @@ async function produceMySong() {
 
   setProducingSong(true);
   setProductionError("");
-  setProductionZipUrl("");
+  setProductionAudioUrl("");
 
   try {
     const formData = new FormData();
@@ -529,15 +529,14 @@ async function produceMySong() {
     );
 
     if (!response.ok) {
-      const message = await response.text();
-      throw new Error(message || "Production failed. Please try again.");
+      throw new Error(await response.text());
     }
 
     const result = await response.blob();
     const url = URL.createObjectURL(result);
 
-    setProductionZipUrl(url);
-    setPermissionMessage("Your production is ready. Download your three audio files.");
+    setProductionAudioUrl(url);
+    setPermissionMessage("Your finished song is ready. Listen before downloading.");
   } catch (error) {
     setProductionError(
       error instanceof Error ? error.message : "Production failed."
