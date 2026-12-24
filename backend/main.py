@@ -557,12 +557,12 @@ async def enhance_vocal(file: UploadFile = File(...)):
 import zipfile
 
 
+
 @app.post("/produce-song")
 async def produce_song(vocal: UploadFile = File(...)):
     """
-    One-button Afrobeats production prototype.
-    Preserves the submitted vocal and creates a backing
-    track of the same duration.
+    Afrobeats production prototype.
+    Preserves the artist's voice and creates a richer backing.
     """
     if not vocal.filename:
         raise HTTPException(400, "Please select your vocal recording.")
@@ -581,10 +581,8 @@ async def produce_song(vocal: UploadFile = File(...)):
         decoded = subprocess.run(
             [
                 ffmpeg, "-i", "pipe:0",
-                "-f", "wav",
-                "-ac", "2",
-                "-ar", "22050",
-                "pipe:1"
+                "-f", "wav", "-ac", "2",
+                "-ar", "22050", "pipe:1"
             ],
             input=raw,
             capture_output=True,
@@ -601,14 +599,333 @@ async def produce_song(vocal: UploadFile = File(...)):
         duration = len(voice) / sr
 
         if duration < 3:
-            raise HTTPException(
-                400, "Please provide at least 3 seconds of vocals."
-            )
+            raise HTTPException(400, "Please provide at least 3 seconds of vocals.")
 
         if duration > 240:
-            raise HTTPException(
-                400, "Please keep this recording under 4 minutes."
+            raise HTTPException(400, "Please keep this recording under 4 minutes.")
+
+        enhanced_voice = enhance_audio(voice, sr).astype(np.float32)
+
+        # Afrobeats musical foundation
+        bpm = 100
+        quarter = 60.0 / bpm
+        eighth = quarter / 2
+        bar_seconds = quarter * 4
+        total = len(voice)
+        bars = int(np.ceil(duration / bar_seconds))
+
+        beat = np.zeros((total, 2), dtype=np.float32)
+        rng = np.random.default_rng(2026)
+
+        # A minor / F / C / G chord movement
+        chords = [
+            [220.00, 261.63, 329.63, 392.00],
+            [174.61, 220.00, 261.63, 329.63],
+            [130.81, 164.81, 196.00, 261.63],
+            [196.00, 220.00, 293.66, 392.00]
+        ]
+
+        def add(sound, at, level=1.0):
+            start = int(at * sr)
+
+            if start < 0 or start >= total:
+                return
+
+            count = min(len(sound), total - start)
+
+            if count:
+                beat[start:start + count] += (
+                    sound[:count, None] * level
+                )
+
+        def kick():
+            n = int(sr * 0.32)
+            t = np.arange(n) / sr
+            freq = 105 * np.exp(-t * 13) + 43
+            phase = 2 * np.pi * np.cumsum(freq) / sr
+
+            return (
+                np.sin(phase) * np.exp(-t * 12) * 0.9
+            ).astype(np.float32)
+
+        def clap():
+            n = int(sr * 0.19)
+            t = np.arange(n) / sr
+            noise = rng.normal(0, 1, n)
+            tone = np.sin(2 * np.pi * 185 * t)
+
+            return (
+                noise * np.exp(-t * 35) * 0.22
+                + tone * np.exp(-t * 24) * 0.12
+            ).astype(np.float32)
+
+        def hat(open_hat=False):
+            n = int(sr * (0.16 if open_hat else 0.045))
+            t = np.arange(n) / sr
+            noise = rng.normal(0, 1, n)
+            decay = 24 if open_hat else 100
+
+            return (
+                noise * np.exp(-t * decay) * 0.075
+            ).astype(np.float32)
+
+        def conga(high=False):
+            n = int(sr * 0.16)
+            t = np.arange(n) / sr
+            freq = 220 if high else 145
+
+            tone = (
+                np.sin(2 * np.pi * freq * t)
+                + 0.25 * np.sin(2 * np.pi * freq * 2.3 * t)
             )
+
+            return (
+                tone * np.exp(-t * 22) * 0.20
+            ).astype(np.float32)
+
+        def bass(freq):
+            n = int(sr * 0.38)
+            t = np.arange(n) / sr
+            phase = 2 * np.pi * (freq * t - 5 * t * t)
+
+            tone = (
+                np.sin(phase) + 0.18 * np.sin(2 * phase)
+            )
+
+            envelope = np.minimum(t / 0.018, 1) * np.exp(-t * 4.5)
+
+            return (
+                tone * envelope * 0.42
+            ).astype(np.float32)
+
+        def piano(notes, length=0.82, volume=1.0):
+            n = int(sr * length)
+            t = np.arange(n) / sr
+            sound = np.zeros(n, dtype=np.float32)
+
+            for freq in notes:
+                tone = (
+                    np.sin(2 * np.pi * freq * t)
+                    + 0.38 * np.sin(2 * np.pi * freq * 2.01 * t)
+                    + 0.13 * np.sin(2 * np.pi * freq * 3.98 * t)
+                )
+
+                sound += tone.astype(np.float32) / len(notes)
+
+            envelope = np.exp(-t * 3.4)
+            transient = 1 + 0.22 * np.exp(-t * 65)
+
+            return (
+                sound * envelope * transient * 0.19 * volume
+            ).astype(np.float32)
+
+        def pad(notes, length=1.8):
+            n = int(sr * length)
+            t = np.arange(n) / sr
+            sound = np.zeros(n, dtype=np.float32)
+
+            for freq in notes:
+                tone = (
+                    np.sin(2 * np.pi * freq * t)
+                    + 0.32 * np.sin(2 * np.pi * freq * 1.003 * t)
+                    + 0.12 * np.sin(2 * np.pi * freq * 2 * t)
+                )
+
+                sound += tone.astype(np.float32) / len(notes)
+
+            fade = np.minimum(t / 0.16, 1)
+            fade *= np.minimum((length - t) / 0.3, 1)
+
+            return (
+                sound * np.maximum(fade, 0) * 0.075
+            ).astype(np.float32)
+
+        def guitar(freq):
+            n = int(sr * 0.42)
+            t = np.arange(n) / sr
+
+            tone = (
+                np.sin(2 * np.pi * freq * t)
+                + 0.45 * np.sin(2 * np.pi * freq * 2.01 * t)
+                + 0.18 * np.sin(2 * np.pi * freq * 3.9 * t)
+            )
+
+            return (
+                tone * np.exp(-t * 8.5) * 0.105
+            ).astype(np.float32)
+
+        # Build changing musical sections
+        for bar_no in range(bars):
+            start = bar_no * bar_seconds
+            section = bar_no % 32
+
+            intro = section < 4
+            verse = 4 <= section < 12 or 20 <= section < 28
+            chorus = 12 <= section < 20 or section >= 28
+
+            chord = chords[(bar_no // 2) % len(chords)]
+
+            # Piano chords and warm keyboard layers
+            if bar_no % 2 == 0:
+                add(
+                    piano(chord, volume=0.75 if verse else 1.0),
+                    start + quarter * 0.5
+                )
+
+                if chorus:
+                    add(
+                        piano(chord, 0.62, 0.48),
+                        start + quarter * 2.5
+                    )
+
+            if not intro and (chorus or bar_no % 2 == 0):
+                add(pad(chord), start)
+
+            for beat_no in range(4):
+                moment = start + beat_no * quarter
+
+                if not intro:
+                    if beat_no in (0, 2) or (
+                        chorus and beat_no == 3
+                    ):
+                        add(kick(), moment, 0.85)
+
+                    if beat_no in (1, 3):
+                        add(clap(), moment, 0.85)
+
+                    if beat_no == 2 and chorus:
+                        add(
+                            conga(True),
+                            moment + eighth * 0.5,
+                            0.65
+                        )
+
+                # Shaker rhythm
+                for sub in range(2):
+                    if not intro or bar_no % 2 == 1:
+                        add(
+                            hat(),
+                            moment + sub * eighth,
+                            0.55 + 0.12 * (
+                                (bar_no + beat_no + sub) % 3
+                            )
+                        )
+
+            if not intro:
+                root = chord[0] / 2
+                fifth = root * 1.5
+
+                add(bass(root), start, 0.85)
+                add(bass(fifth), start + quarter * 2, 0.8)
+
+                # African percussion responses
+                if bar_no % 2 == 1:
+                    add(conga(False), start + quarter * 1.5, 0.8)
+                    add(conga(True), start + quarter * 3.5, 0.65)
+
+                # Melodic guitar-style hook
+                if chorus or (verse and bar_no % 4 == 1):
+                    melody = [
+                        chord[1] * 2,
+                        chord[2] * 2,
+                        chord[3] * 2,
+                        chord[2] * 2
+                    ]
+
+                    for j, note in enumerate(melody):
+                        add(
+                            guitar(note),
+                            start + quarter * (j + 0.5),
+                            0.75
+                        )
+
+            # Phrase-ending percussion fills
+            if not intro and bar_no % 4 == 3:
+                for j in range(4):
+                    add(
+                        conga(j % 2 == 0),
+                        start + bar_seconds - 0.42 + j * 0.085,
+                        0.55 + j * 0.08
+                    )
+
+        # Smooth instrumental fade
+        fade = min(int(sr * 1.2), total // 2)
+
+        if fade:
+            ramp = np.linspace(0, 1, fade, dtype=np.float32)
+            beat[:fade] *= ramp[:, None]
+            beat[-fade:] *= ramp[::-1, None]
+
+        # Gentle stereo width
+        mono = beat[:, 0].copy()
+        delay = int(sr * 0.012)
+
+        if delay < total:
+            beat[delay:, 1] = (
+                beat[delay:, 1] * 0.72
+                + mono[:-delay] * 0.28
+            )
+
+        peak = float(np.max(np.abs(beat)))
+
+        if peak > 0:
+            beat *= min(1.0, 0.72 / peak)
+
+        # Let the vocal stay in front
+        vocal_level = np.mean(np.abs(enhanced_voice), axis=1)
+        window = max(1, int(sr * 0.045))
+        padded = np.pad(vocal_level, (window, window), mode="edge")
+
+        envelope = np.convolve(
+            padded,
+            np.ones(window) / window,
+            mode="same"
+        )[window:-window]
+
+        duck = 1.0 - 0.22 * np.clip(envelope / 0.22, 0, 1)
+        beat *= duck[:, None]
+
+        master = enhanced_voice * 0.94 + beat * 0.78
+
+        peak = float(np.max(np.abs(master)))
+
+        if peak > 0.96:
+            master *= 0.96 / peak
+
+        master = np.clip(master, -1, 1)
+
+        output = io.BytesIO()
+
+        sf.write(
+            output,
+            master,
+            sr,
+            format="WAV",
+            subtype="PCM_16"
+        )
+
+        output.seek(0)
+
+        return StreamingResponse(
+            output,
+            media_type="audio/wav",
+            headers={
+                "Content-Disposition":
+                'inline; filename="Dammy_Vibes_Final_Mix.wav"'
+            }
+        )
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        logger.exception("Automatic song production failed")
+
+        raise HTTPException(
+            400,
+            "Song production failed. Please try another recording."
+        ) from error
+
 
         # Enhance the original voice without replacing the singer.
         enhanced_voice = enhance_audio(voice, sr).astype(np.float32)
