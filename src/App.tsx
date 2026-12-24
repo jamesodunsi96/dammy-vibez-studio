@@ -543,7 +543,66 @@ async function generateInstrumental() {
             />
           ))}
         </div>
-<div className="upload-analysis">
+<div className="upload-analysis"> 
+<div className="content-panel">
+  <span className="eyebrow">ORIGINAL BEAT CREATION</span>
+  <h2>AI Instrumental Studio</h2>
+  <p>Create a rhythm using your selected music genre.</p>
+
+  <label className="field-label">SELECTED GENRE</label>
+  <p>{genre}</p>
+
+  <label className="field-label">BEAT SPEED (BPM)</label>
+  <input
+    type="number"
+    min="60"
+    max="180"
+    value={bpm}
+    onChange={(event) => setBpm(Number(event.target.value))}
+  />
+
+  <label className="field-label">DURATION</label>
+  <select
+    value={beatDuration}
+    onChange={(event) => setBeatDuration(Number(event.target.value))}
+  >
+    <option value={15}>15 seconds</option>
+    <option value={30}>30 seconds</option>
+    <option value={45}>45 seconds</option>
+  </select>
+
+  <button
+    className="primary-button"
+    onClick={generateInstrumental}
+    disabled={generatingBeat}
+  >
+    <Music2 size={18} />
+    {generatingBeat ? "Creating Instrumental..." : "Generate Instrumental"}
+  </button>
+
+  {beatError && (
+    <p className="recording-error">{beatError}</p>
+  )}
+
+  {instrumentalUrl && (
+    <div className="recording-results">
+      <h3>Your Instrumental Is Ready!</h3>
+      <audio controls src={instrumentalUrl}>
+        Your browser does not support audio playback.
+      </audio>
+
+      <a
+        className="primary-button download-recording"
+        href={instrumentalUrl}
+        download="dammy-vibes-instrumental.wav"
+      >
+        <Download size={17} />
+        Download Instrumental
+      </a>
+    </div>
+  )}
+</div>
+
   <label className="field-label" htmlFor="vocal-upload">
     UPLOAD YOUR VOCAL OR AUDIO
   </label>
