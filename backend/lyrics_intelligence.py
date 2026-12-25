@@ -228,3 +228,57 @@ def analyse_lyrics(lyrics, genre):
             "It does not generate melodies, singing or audio.",
         ],
     }
+
+def split_sections(lyrics):
+    """Split lyrics by section labels, including inline labels."""
+
+    labels_pattern = (
+        r"\[(?:intro|verse(?:\s+\d+)?|pre[- ]chorus|"
+        r"chorus|hook|refrain|bridge|outro)\]"
+    )
+
+    normalized = re.sub(
+        labels_pattern,
+        lambda match: "\n" + match.group(0) + "\n",
+        lyrics,
+        flags=re.IGNORECASE,
+    )
+
+    sections = []
+    current_name = "unlabelled"
+    current_lines = []
+
+    def save_section():
+        if current_lines:
+            sections.append({
+                "name": current_name,
+                "lines": current_lines.copy(),
+                "line_count": len(current_lines),
+            })
+
+    for raw_line in normalized.splitlines():
+        line = raw_line.strip()
+
+        if not line:
+            continue
+
+        label = line.strip("[] ").lower()
+
+        if label in SECTION_LABELS or (
+            label.startswith("verse ")
+            and label[6:].isdigit()
+        ):
+            save_section()
+
+            if label.startswith("verse ") and label[6:].isdigit():
+                current_name = "verse"
+            else:
+                current_name = SECTION_LABELS[label]
+
+            current_lines.clear()
+        else:
+            current_lines.append(line)
+
+    save_section()
+
+    return sections
