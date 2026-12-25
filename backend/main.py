@@ -890,5 +890,35 @@ def song_generation_status():
         "song_generation": get_generation_status(),
     }
     
+@app.post("/analyse-lyrics")
+async def analyse_song_lyrics(
+    lyrics: str = Form(...),
+    genre: str = Form(...)
+):
+    """Analyse submitted lyrics and return a song blueprint."""
+
+    from lyrics_intelligence import analyse_lyrics
+
+    try:
+        report = analyse_lyrics(
+            lyrics=lyrics,
+            genre=genre
+        )
+
+        return {
+            "ok": True,
+            "analysis": report
+        }
+
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+
+    except Exception as error:
+        logger.exception("Lyrics analysis failed")
+        raise HTTPException(
+            500,
+            "Lyrics analysis failed. Please try again."
+        ) from error
+
 
         
