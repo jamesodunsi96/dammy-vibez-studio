@@ -1058,5 +1058,51 @@ def test_arrangement(bpm: int = 100, duration: int = 60):
             "Arrangement test failed."
         ) from error
 
+@app.post("/test-vocal-analysis")
+async def test_vocal_analysis(vocal: UploadFile = File(...)):
+    from vocal_analysis import analyze_vocal
+
+    raw = await vocal.read()
+
+    if not raw:
+        raise HTTPException(400, "Please upload a vocal recording.")
+
+    if len(raw) > 25 * 1024 * 1024:
+        raise HTTPException(413, "Audio must be under 25 MB.")
+
+    try:
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+
+        result = subprocess.run(
+            [
+                ffmpeg, "-i", "pipe:0",
+                "-f", "wav", "-ac", "1",
+                "-ar", "44100", "pipe:1"
+            ],
+            input=raw,
+            capture_output=True,
+            check=True,
+            timeout=90
+        )
+
+        audio, sample_rate = sf.read(
+            io.BytesIO(result.stdout),
+            dtype="float32"
+        )
+
+        analysis = analyze_vocal(audio, sample_rate)
+
+        return {
+            "ok": True,
+            "analysis": analysis
+        }
+
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+
+    except Exception as error:
+        logger.exception("Vocal analysis failed")
+        raise HTTPException(400, "Could not analyze this recording.") from error
+
 
         
