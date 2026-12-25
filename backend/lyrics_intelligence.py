@@ -463,7 +463,7 @@ def analyse_lyrics(lyrics, genre):
 
     return {
         "engine": "DAMMY_VIBES_LYRICS_INTELLIGENCE",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "analysis_type": "deterministic_foundation",
         "genre": genre,
 
