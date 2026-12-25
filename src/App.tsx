@@ -558,6 +558,67 @@ async function produceMySong() {
   }
 
   return (
+        <section className="content-panel" style={{ marginBottom: "22px" }}>
+      <span className="eyebrow">LYRICS-FIRST AI SONG WORKFLOW</span>
+      <h2>Create a Complete Song from Your Lyrics</h2>
+      <p>
+        Provide your lyrics, your own singing voice sample and your preferred
+        music style. Our planned AI workflow will create the melody,
+        performance, instrumental and final mix.
+      </p>
+
+      <label className="field-label" htmlFor="song-lyrics">
+        YOUR FULL SONG LYRICS
+      </label>
+      <textarea
+        id="song-lyrics"
+        value={songLyrics}
+        onChange={(event) => setSongLyrics(event.target.value)}
+        placeholder="Paste your lyrics here. You can use [Verse 1], [Chorus] and [Bridge]."
+        rows={9}
+        style={{ width: "100%", resize: "vertical" }}
+      />
+
+      <label className="field-label" htmlFor="artist-voice-sample">
+        YOUR OWN SINGING VOICE SAMPLE
+      </label>
+      <input
+        id="artist-voice-sample"
+        type="file"
+        accept="audio/*"
+        onChange={(event) =>
+          setArtistVoiceSample(event.target.files?.[0] || null)
+        }
+      />
+
+      {artistVoiceSample && (
+        <p className="recording-message">
+          Selected voice sample: {artistVoiceSample.name}
+        </p>
+      )}
+
+      <label style={{ display: "flex", gap: "10px", alignItems: "flex-start", marginTop: "16px" }}>
+        <input
+          type="checkbox"
+          checked={voiceConsent}
+          onChange={(event) => setVoiceConsent(event.target.checked)}
+        />
+        <span>
+          I confirm this is my own voice, or I have the voice owner's
+          explicit permission to use it for AI singing and music production.
+        </span>
+      </label>
+
+      <button className="primary-button" type="button" disabled>
+        <Sparkles size={18} />
+        AI Song Generation — Provider Connection Required
+      </button>
+
+      <p className="production-note" style={{ marginTop: "12px" }}>
+        Song generation will become active after we connect the licensed
+        AI singing service.
+      </p>
+    </section>
     <section className="content-panel recorder-panel">
       <div className="section-heading">
         <div>
