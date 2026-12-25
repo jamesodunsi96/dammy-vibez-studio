@@ -598,9 +598,8 @@ async def produce_song(vocal: UploadFile = File(...)):
 
         duration = len(voice) / sr
 
-        if duration < 3:
-            raise HTTPException(400, "Please provide at least 3 seconds of vocals.")
-
+        if duration < 8:
+    raise HTTPException(400, "Please provide at least 8 seconds of vocals.")
         if duration > 240:
             raise HTTPException(400, "Please keep this recording under 4 minutes.")
         # Automatically analyze the uploaded vocal
