@@ -288,12 +288,7 @@ def estimate_syllables(line):
 
 
 def find_repeated_phrases(lines):
-    """
-    Find potentially meaningful repeated phrases.
-
-    Ordinary filler phrases are filtered out. A phrase must contain
-    at least two content words to qualify as a possible hook.
-    """
+    """Find meaningful repeated phrases and suppress nested duplicates."""
 
     phrase_counts = Counter()
 
@@ -305,8 +300,7 @@ def find_repeated_phrases(lines):
                 phrase = words[index:index + size]
 
                 content_words = [
-                    word
-                    for word in phrase
+                    word for word in phrase
                     if word not in STOP_WORDS
                 ]
 
@@ -315,19 +309,48 @@ def find_repeated_phrases(lines):
 
                 phrase_counts[" ".join(phrase)] += 1
 
-    results = []
+    repeated = [
+        (phrase, count)
+        for phrase, count in phrase_counts.items()
+        if count >= 2
+    ]
 
-    for phrase, count in phrase_counts.most_common(10):
-        if count < 2:
-            continue
+    repeated.sort(
+        key=lambda item: (-len(item[0].split()), -item[1])
+    )
 
-        results.append({
+    selected = []
+
+    for phrase, count in repeated:
+        words = phrase.split()
+        nested = False
+
+        for longer_phrase, longer_count in selected:
+            longer_words = longer_phrase.split()
+
+            if len(longer_words) <= len(words):
+                continue
+
+            for i in range(len(longer_words) - len(words) + 1):
+                if longer_words[i:i + len(words)] == words:
+                    if longer_count >= count:
+                        nested = True
+                    break
+
+            if nested:
+                break
+
+        if not nested:
+            selected.append((phrase, count))
+
+    return [
+        {
             "phrase": phrase,
             "count": count,
             "type": "possible_repeated_hook",
-        })
-
-    return results
+        }
+        for phrase, count in selected[:10]
+    ]
 
 
 def analyse_repeated_words(words):
