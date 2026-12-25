@@ -920,5 +920,39 @@ async def analyse_song_lyrics(
             "Lyrics analysis failed. Please try again."
         ) from error
 
+@app.post("/create-composition-blueprint")
+async def create_song_composition(
+    lyrics: str = Form(...),
+    genre: str = Form(...)
+):
+    """Analyse lyrics and create a production arrangement blueprint."""
+
+    from lyrics_intelligence import analyse_lyrics
+    from composition_engine import create_composition_blueprint
+
+    try:
+        analysis = analyse_lyrics(
+            lyrics=lyrics,
+            genre=genre
+        )
+
+        composition = create_composition_blueprint(analysis)
+
+        return {
+            "ok": True,
+            "analysis": analysis,
+            "composition": composition
+        }
+
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+
+    except Exception as error:
+        logger.exception("Composition blueprint failed")
+        raise HTTPException(
+            500,
+            "Could not create the composition blueprint."
+        ) from error
+
 
         
