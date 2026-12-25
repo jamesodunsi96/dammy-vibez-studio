@@ -599,15 +599,11 @@ async def produce_song(vocal: UploadFile = File(...)):
         duration = len(voice) / sr
 
         if duration < 8:
-    raise HTTPException(400, "Please provide at least 8 seconds of vocals.")
+            raise HTTPException(400, "Please provide at least 8 seconds of vocals.")
+
         if duration > 240:
             raise HTTPException(400, "Please keep this recording under 4 minutes.")
-        # Automatically analyze the uploaded vocal
-        from vocal_analysis import analyze_vocal
-
-        vocal_report = analyze_vocal(voice, sr)
-
-        logger.info("Automatic vocal analysis: %s", vocal_report)
+     ("Automatic vocal analysis: %s", vocal_report)
         enhanced_voice = enhance_audio(voice, sr).astype(np.float32)
 
                 # Professional sample-based Afrobeats arrangement
