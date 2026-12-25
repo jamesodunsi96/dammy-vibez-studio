@@ -38,16 +38,51 @@ def load_melodic_sample(filename):
     peak = float(np.max(np.abs(audio)))
 
     if peak > 0:
-        audio = audio / peak
+        audio /= peak
 
     return audio.astype(np.float32)
 
 
-def render_melodic_test(
-    duration=16,
-    bpm=100,
-    layer="guitar"
-):
+def make_phrase(sample, phrase_length):
+    """Fit a sample phrase to a musical section without pitch shifting."""
+    target = int(phrase_length * SR)
+
+    if target <= 0:
+        return np.zeros((0, 2), dtype=np.float32)
+
+    if len(sample) == 0:
+        return np.zeros((target, 2), dtype=np.float32)
+
+    # Repeat the original sample at its original pitch.
+    repeats = int(np.ceil(target / len(sample)))
+    repeated = np.tile(sample, (repeats, 1))[:target].copy()
+
+    # Smooth the joins between repetitions.
+    crossfade = min(int(SR * 0.035), len(sample) // 4)
+
+    if crossfade > 0 and len(sample) > crossfade:
+        for position in range(len(sample), target, len(sample)):
+            start = position - crossfade
+            end = min(position, target)
+
+            if start < 0 or end <= start:
+                continue
+
+            count = end - start
+            fade = np.linspace(0, 1, count, dtype=np.float32)
+
+            previous = repeated[start:end].copy()
+            incoming = sample[:count]
+
+            repeated[start:end] = (
+                previous * (1 - fade[:, None])
+                + incoming * fade[:, None]
+            )
+
+    return repeated
+
+
+def render_melodic_test(duration=16, bpm=100, layer="guitar"):
     duration = float(duration)
     bpm = float(bpm)
 
@@ -61,33 +96,61 @@ def render_melodic_test(
         raise ValueError("Unknown melodic layer.")
 
     total = int(duration * SR)
+    beat_seconds = 60.0 / bpm
+    bar_seconds = beat_seconds * 4
+    phrase_seconds = bar_seconds * 4
 
-    # Start with the approved real-sample percussion engine.
     mix = render_afrobeats_percussion(
         duration=duration,
         bpm=bpm,
         sample_rate=SR
     ).copy()
 
-    # Load one real melodic recording without changing its pitch.
     melody = load_melodic_sample(MELODIC_SAMPLES[layer])
 
-    # Fit the sample into the test duration.
-    length = min(total, len(melody))
-    melody = melody[:length].copy()
+    # Divide the song into 4-bar phrases.
+    phrase = make_phrase(melody, phrase_seconds)
+    phrase_length = len(phrase)
 
-    # Give the melody a gentle fade at its boundaries.
-    fade = min(int(SR * 0.12), length // 2)
+    if phrase_length == 0:
+        raise ValueError("The selected melodic sample is empty.")
 
-    if fade > 0:
-        ramp = np.linspace(0, 1, fade, dtype=np.float32)
-        melody[:fade] *= ramp[:, None]
-        melody[-fade:] *= ramp[::-1, None]
+    # Add the melody in changing musical sections.
+    position = 0
+    phrase_number = 0
 
-    # Keep the percussion forward and melody underneath it.
-    mix[:length] += melody * 0.22
+    while position < total:
+        end = min(position + phrase_length, total)
+        count = end - position
 
-    # Prevent clipping.
+        section = phrase_number % 8
+
+        # Intro: gentle melody.
+        # Verse: restrained melody.
+        # Chorus: fuller melody.
+        if section == 0:
+            level = 0.12
+        elif section in (1, 2, 5, 6):
+            level = 0.18
+        else:
+            level = 0.24
+
+        section_audio = phrase[:count].copy()
+
+        # Give each phrase a smooth beginning and ending.
+        fade = min(int(SR * 0.10), count // 2)
+
+        if fade > 0:
+            ramp = np.linspace(0, 1, fade, dtype=np.float32)
+            section_audio[:fade] *= ramp[:, None]
+            section_audio[-fade:] *= ramp[::-1, None]
+
+        mix[position:end] += section_audio * level
+
+        position = end
+        phrase_number += 1
+
+    # Keep the percussion and melody balanced.
     peak = float(np.max(np.abs(mix)))
 
     if peak > 0.96:
