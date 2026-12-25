@@ -96,12 +96,13 @@ def split_sections(lyrics):
     """Split lyrics by section labels and preserve individual lyric lines."""
 
     # Convert literal newline markers into real line breaks.
-    lyrics = (
+        lyrics = (
         lyrics
         .replace("\\r\\n", "\n")
         .replace("\\n", "\n")
         .replace("\r\n", "\n")
         .replace("\r", "\n")
+        .replace("|", "\n")
     )
 
     labels_pattern = (
