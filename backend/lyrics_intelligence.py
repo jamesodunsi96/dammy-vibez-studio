@@ -95,8 +95,8 @@ def normalise_words(text):
 def split_sections(lyrics):
     """Split lyrics by section labels and preserve individual lyric lines."""
 
-    # Convert literal newline markers into real line breaks.
-        lyrics = (
+        # Convert literal newline markers into real line breaks.
+    lyrics = (
         lyrics
         .replace("\\r\\n", "\n")
         .replace("\\n", "\n")
@@ -104,7 +104,6 @@ def split_sections(lyrics):
         .replace("\r", "\n")
         .replace("|", "\n")
     )
-
     labels_pattern = (
         r"\[(?:intro|verse(?:\s+\d+)?|pre[- ]chorus|"
         r"chorus|hook|refrain|bridge|outro)\]"
