@@ -880,5 +880,15 @@ async def test_vocal_analysis(vocal: UploadFile = File(...)):
         logger.exception("Vocal analysis failed")
         raise HTTPException(400, "Could not analyze this recording.") from error
 
+@app.get("/song-generation/status")
+def song_generation_status():
+    """Report whether a real lyrics-to-singing engine is connected."""
+    from song_generation import get_generation_status
+
+    return {
+        "ok": True,
+        "song_generation": get_generation_status(),
+    }
+    
 
         
