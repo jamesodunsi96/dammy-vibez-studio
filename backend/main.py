@@ -926,5 +926,50 @@ async def produce_song(vocal: UploadFile = File(...)):
             "Song production failed. Please try another recording."
         ) from error
 
+@app.get("/test-afrobeats-samples")
+def test_afrobeats_samples(bpm: int = 100, duration: int = 16):
+    from sample_engine import render_afrobeats_percussion
+
+    if bpm < 75 or bpm > 125:
+        raise HTTPException(400, "BPM must be between 75 and 125.")
+
+    if duration < 8 or duration > 60:
+        raise HTTPException(400, "Duration must be between 8 and 60 seconds.")
+
+    try:
+        audio = render_afrobeats_percussion(
+            duration=duration,
+            bpm=bpm,
+            sample_rate=44100
+        )
+
+        output = io.BytesIO()
+
+        sf.write(
+            output,
+            audio,
+            44100,
+            format="WAV",
+            subtype="PCM_16"
+        )
+
+        output.seek(0)
+
+        return StreamingResponse(
+            output,
+            media_type="audio/wav",
+            headers={
+                "Content-Disposition":
+                'attachment; filename="dammy-afrobeats-test.wav"'
+            }
+        )
+
+    except Exception as error:
+        logger.exception("Sample engine test failed")
+        raise HTTPException(
+            500,
+            "Sample engine test failed."
+        ) from error
+
 
         
