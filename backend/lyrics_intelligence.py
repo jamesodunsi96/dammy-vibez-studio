@@ -36,12 +36,36 @@ ENGLISH_MARKERS = {
 }
 
 EMOTION_LEXICON = {
-    "joy": {"joy", "happy", "smile", "dance", "celebrate", "ayo"},
-    "love": {"love", "heart", "baby", "darling", "ife"},
-    "hope": {"hope", "rise", "tomorrow", "believe", "dream", "victory"},
-    "pain": {"pain", "hurt", "cry", "tears", "lonely", "broken"},
-    "faith": {"god", "lord", "jesus", "faith", "grace", "oluwa", "olorun"},
-    "confidence": {"king", "queen", "strong", "power", "winner", "champion"},
+    "joy": {
+        "joy", "happy", "happiness", "smile", "smiling",
+        "dance", "dancing", "celebrate", "celebration", "ayo",
+    },
+    "love": {
+        "love", "loved", "loving", "heart", "baby",
+        "darling", "affection", "ife",
+    },
+    "hope": {
+        "hope", "hopeful", "tomorrow", "believe",
+        "believing", "dream", "dreams", "victory",
+        "shine", "shining", "rise", "rising", "change", "new",
+    },
+    "pain": {
+        "pain", "painful", "hurt", "hurting", "cry",
+        "crying", "tears", "lonely", "loneliness",
+        "broken", "struggle", "struggling", "suffer",
+        "suffering", "nobody",
+    },
+    "faith": {
+        "god", "lord", "jesus", "faith", "grace",
+        "oluwa", "olorun", "pray", "prayed", "prayer",
+        "prayers", "bless", "blessed", "blessing",
+        "blessings", "grateful",
+    },
+    "confidence": {
+        "king", "queen", "strong", "strength", "power",
+        "powerful", "winner", "winning", "champion",
+        "ready", "fearless", "determined", "success",
+    },
 }
 
 SECTION_LABELS = {
