@@ -181,9 +181,13 @@ def estimate_language(words):
 
 
 def estimate_emotions(words):
-    word_set = set(words)
+    """Estimate lyric themes from keyword evidence; artist review is essential."""
+    word_list = list(words)
+    word_set = set(word_list)
+
+    # Count occurrences, not just unique words.
     counts = {
-        emotion: len(word_set & terms)
+        emotion: sum(1 for word in word_list if word in terms)
         for emotion, terms in EMOTION_LEXICON.items()
     }
 
@@ -198,7 +202,6 @@ def estimate_emotions(words):
     ][:3]
 
     return selected or ["not enough evidence; ask artist"]
-
 
 def estimate_syllables(line):
     """Rough estimate only; not reliable for Yoruba pronunciation."""
