@@ -557,8 +557,9 @@ async function produceMySong() {
     ).padStart(2, "0")}`;
   }
 
-  return (
-        <section className="content-panel" style={{ marginBottom: "22px" }}>
+    return (
+    <>
+      <section className="content-panel" style={{ marginBottom: "22px" }}>
       <span className="eyebrow">LYRICS-FIRST AI SONG WORKFLOW</span>
       <h2>Create a Complete Song from Your Lyrics</h2>
       <p>
@@ -917,8 +918,9 @@ async function produceMySong() {
           Your original voice is preserved. This recording feature does not
           send your audio to an AI service.
         </span>
-      </div>
+            </div>
     </section>
+    </>
   );
 }
 
