@@ -37,9 +37,9 @@ GENRE_DEFAULTS = {
 # excluded from the main confidence calculation.
 YORUBA_STRONG_MARKERS = {
     "olorun", "oluwa", "gbadura", "gbogbo", "dupe",
-    "ese", "ase", "mo", "emi", "iwo", "awa",
+    "ese", "ase", "emi", "iwo", "awa",
     "awon", "okan", "ise", "ife", "ayo",
-    "ma", "bawo", "kilode", "ejo", "obinrin",
+    "bawo", "kilode", "ejo", "obinrin",
     "okunrin", "ore", "oremi", "alagbara",
 }
 
