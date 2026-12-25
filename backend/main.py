@@ -1017,5 +1017,46 @@ def test_melodic_samples(
             "Melodic sample test failed."
         ) from error
 
+@app.get("/test-arrangement")
+def test_arrangement(bpm: int = 100, duration: int = 60):
+    from arrangement_engine import render_arrangement
+
+    try:
+        audio = render_arrangement(
+            duration=duration,
+            bpm=bpm
+        )
+
+        output = io.BytesIO()
+
+        sf.write(
+            output,
+            audio,
+            44100,
+            format="WAV",
+            subtype="PCM_16"
+        )
+
+        output.seek(0)
+
+        return StreamingResponse(
+            output,
+            media_type="audio/wav",
+            headers={
+                "Content-Disposition":
+                'attachment; filename="dammy-vibes-arrangement-test.wav"'
+            }
+        )
+
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+
+    except Exception as error:
+        logger.exception("Arrangement test failed")
+        raise HTTPException(
+            500,
+            "Arrangement test failed."
+        ) from error
+
 
         
