@@ -971,5 +971,51 @@ def test_afrobeats_samples(bpm: int = 100, duration: int = 16):
             "Sample engine test failed."
         ) from error
 
+@app.get("/test-melodic-samples")
+def test_melodic_samples(
+    bpm: int = 100,
+    duration: int = 16,
+    layer: str = "guitar"
+):
+    from melodic_engine import render_melodic_test
+
+    try:
+        audio = render_melodic_test(
+            duration=duration,
+            bpm=bpm,
+            layer=layer
+        )
+
+        output = io.BytesIO()
+
+        sf.write(
+            output,
+            audio,
+            44100,
+            format="WAV",
+            subtype="PCM_16"
+        )
+
+        output.seek(0)
+
+        return StreamingResponse(
+            output,
+            media_type="audio/wav",
+            headers={
+                "Content-Disposition":
+                'attachment; filename="dammy-melodic-test.wav"'
+            }
+        )
+
+    except (ValueError, FileNotFoundError) as error:
+        raise HTTPException(400, str(error))
+
+    except Exception as error:
+        logger.exception("Melodic sample test failed")
+        raise HTTPException(
+            500,
+            "Melodic sample test failed."
+        ) from error
+
 
         
