@@ -603,10 +603,15 @@ async def produce_song(vocal: UploadFile = File(...)):
 
         if duration > 240:
             raise HTTPException(400, "Please keep this recording under 4 minutes.")
-     ("Automatic vocal analysis: %s", vocal_report)
+             # Automatically analyze the uploaded vocal.
+        from vocal_analysis import analyze_vocal
+
+        vocal_report = analyze_vocal(voice, sr)
+
+        logger.info("Automatic vocal analysis: %s", vocal_report)
         enhanced_voice = enhance_audio(voice, sr).astype(np.float32)
 
-                # Professional sample-based Afrobeats arrangement
+                        # Professional sample-based Afrobeats arrangement
         from arrangement_engine import render_arrangement
         from scipy.signal import resample_poly
 
@@ -620,7 +625,7 @@ async def produce_song(vocal: UploadFile = File(...)):
 
         sr = 44100
 
-                # Use the singer's estimated tempo when it is within range.
+                        # Use the singer's estimated tempo when it is within range.
         estimated_bpm = vocal_report.get("estimated_bpm", 100)
 
         if not isinstance(estimated_bpm, (int, float)) or not 75 <= estimated_bpm <= 125:
