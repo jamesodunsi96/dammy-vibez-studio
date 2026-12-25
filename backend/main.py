@@ -620,10 +620,16 @@ async def produce_song(vocal: UploadFile = File(...)):
 
         sr = 44100
 
-        # Generate the sample-based instrumental.
+                # Use the singer's estimated tempo when it is within range.
+        estimated_bpm = vocal_report.get("estimated_bpm", 100)
+
+        if not isinstance(estimated_bpm, (int, float)) or not 75 <= estimated_bpm <= 125:
+            estimated_bpm = 100
+
+        # Generate the instrumental at the estimated tempo.
         beat = render_arrangement(
             duration=duration,
-            bpm=100
+            bpm=int(round(estimated_bpm))
         ).astype(np.float32)
 
         # Keep instrumental and vocal exactly the same length.
