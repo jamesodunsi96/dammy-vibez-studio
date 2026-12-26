@@ -225,6 +225,7 @@ def split_sections(lyrics):
 
 
 def estimate_language(words):
+def estimate_language(words):
     """Estimate English/Yoruba indicators using words and phrases."""
 
     word_set = set(words)
@@ -242,11 +243,10 @@ def estimate_language(words):
         word_set & ENGLISH_MARKERS
     )
 
-    # Recognize common Yoruba expressions after accent normalization.
+    # Common Yoruba expressions after accent normalization.
     yoruba_phrases = {
         "mo dupe",
         "mo gbadura",
-        "mo ti",
         "olorun mi",
         "oluwa mi",
         "omo mi",
@@ -254,7 +254,6 @@ def estimate_language(words):
         "ase pupo",
         "ko si",
         "emi ni",
-        "mo nife",
     }
 
     detected_phrases = sorted(
@@ -263,14 +262,17 @@ def estimate_language(words):
         if phrase in normalized_text
     )
 
-    # Phrase evidence is stronger than isolated ambiguous short words.
     yoruba_evidence = (
         strong_yoruba_hits
         + len(detected_phrases)
         + min(support_yoruba_hits, 2)
     )
 
-    if yoruba_evidence > 0 and english_hits > 0:
+    possible_mix = (
+        yoruba_evidence > 0 and english_hits > 0
+    )
+
+    if possible_mix:
         label = "possible Yoruba-English mix"
     elif yoruba_evidence > 0:
         label = "possible Yoruba presence"
@@ -285,16 +287,13 @@ def estimate_language(words):
         "strong_yoruba_marker_hits": strong_yoruba_hits,
         "english_marker_hits": english_hits,
         "yoruba_phrases_detected": detected_phrases,
-        "code_switching_detected": (
-            yoruba_evidence > 0 and english_hits > 0
-        ),
+        "possible_code_switching": possible_mix,
         "confidence": "low; confirm with the artist",
         "method": (
             "Normalized keyword and phrase indicators; "
             "not full language detection."
         ),
     }
-
 
 
 def estimate_emotions(words):
