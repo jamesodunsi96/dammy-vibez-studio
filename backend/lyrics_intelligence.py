@@ -136,16 +136,37 @@ def normalise_words(text):
     return re.findall(r"[a-z]+", comparison_text)
 
 
+
 def clean_lyric_input(lyrics):
-    """Normalize common pasted line-break formats."""
-    return (
-        lyrics
-        .replace("\\r\\n", "\n")
-        .replace("\\n", "\n")
-        .replace("\r\n", "\n")
-        .replace("\r", "\n")
-        .replace("|", "\n")
+    """Normalize pasted lyrics while preserving intentional line breaks."""
+
+    if not isinstance(lyrics, str):
+        raise ValueError("Lyrics must be provided as text.")
+
+    # Normalize escaped line-break sequences.
+    lyrics = lyrics.replace("\\r\\n", "\n")
+    lyrics = lyrics.replace("\\n", "\n")
+    lyrics = lyrics.replace("\\r", "\n")
+
+    # Normalize actual Windows, Mac and Unicode line breaks.
+    lyrics = lyrics.replace("\r\n", "\n")
+    lyrics = lyrics.replace("\r", "\n")
+    lyrics = lyrics.replace("\u2028", "\n")
+    lyrics = lyrics.replace("\u2029", "\n")
+
+    # Support pasted HTML line breaks.
+    lyrics = re.sub(
+        r"<br\s*/?>",
+        "\n",
+        lyrics,
+        flags=re.IGNORECASE,
     )
+
+    # Keep the existing pipe separator support.
+    lyrics = lyrics.replace("|", "\n")
+
+    return lyrics
+
 
 
 def split_sections(lyrics):
