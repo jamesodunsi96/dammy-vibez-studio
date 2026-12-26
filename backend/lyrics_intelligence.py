@@ -354,9 +354,10 @@ def find_repeated_phrases(lines):
                 phrase = words[index:index + size]
 
                 content_words = [
-                    word for word in phrase
-                    if word not in STOP_WORDS
-                ]
+    word for word in phrase
+    if word not in STOP_WORDS
+    and word not in YORUBA_HOOK_STOP_WORDS
+]
 
                 if len(content_words) < HOOK_MIN_CONTENT_WORDS:
                     continue
