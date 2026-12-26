@@ -559,7 +559,61 @@ async function produceMySong() {
       remainingSeconds
     ).padStart(2, "0")}`;
   }
+async function analyseMyLyrics() {
+  if (!songLyrics.trim()) {
+    setLyricsError("Please enter your song lyrics first.");
+    setLyricsAnalysis(null);
+    return;
+  }
 
+  if (songLyrics.length > 20000) {
+    setLyricsError("Lyrics must not exceed 20,000 characters.");
+    setLyricsAnalysis(null);
+    return;
+  }
+
+  setLyricsAnalysing(true);
+  setLyricsError("");
+  setLyricsAnalysis(null);
+
+  try {
+    const response = await fetch(
+      "https://dammy-vibez-audio-engine.onrender.com/analyse-lyrics-json",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          lyrics_lines: songLyrics.replace(/\r\n/g, "\n").split("\n"),
+          genre: genre
+        })
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result.detail || "Lyrics analysis failed. Please try again."
+      );
+    }
+
+    if (!result.ok || !result.analysis) {
+      throw new Error("The analysis response was incomplete.");
+    }
+
+    setLyricsAnalysis(result.analysis);
+  } catch (error) {
+    setLyricsError(
+      error instanceof Error
+        ? error.message
+        : "Unable to analyse lyrics. Please try again."
+    );
+  } finally {
+    setLyricsAnalysing(false);
+  }
+}
     return (
     <>
       <section className="content-panel" style={{ marginBottom: "22px" }}>
