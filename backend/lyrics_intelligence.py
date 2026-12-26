@@ -226,8 +226,9 @@ def split_sections(lyrics):
 
 
 
+
 def estimate_language(words):
-    """Estimate English/Yoruba indicators using words and phrases."""
+    """Estimate English and Yoruba indicators using words and phrases."""
 
     word_set = set(words)
     normalized_text = " ".join(words)
@@ -255,6 +256,17 @@ def estimate_language(words):
         "ase pupo",
         "ko si",
         "emi ni",
+        "mo ti sise",
+        "mo ti gbadura",
+        "mo sise",
+        "mo gbadura",
+        "olorun",
+        "oluwa",
+        "e se",
+        "e jo",
+        "ki lo de",
+        "bawo ni",
+        "omo olorun",
     }
 
     detected_phrases = sorted(
@@ -295,6 +307,7 @@ def estimate_language(words):
             "not full language detection."
         ),
     }
+
 
 
 def estimate_emotions(words):
