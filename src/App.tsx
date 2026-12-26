@@ -636,7 +636,94 @@ async function analyseMyLyrics() {
         rows={9}
         style={{ width: "100%", resize: "vertical" }}
       />
+<div className="lyrics-intelligence-panel">
+  <button
+    className="primary-button"
+    type="button"
+    onClick={analyseMyLyrics}
+    disabled={lyricsAnalysing || !songLyrics.trim()}
+  >
+    <Sparkles size={18} />
+    {lyricsAnalysing
+      ? "Analysing Your Lyrics..."
+      : "Analyse My Lyrics"}
+  </button>
 
+  <p className="production-note">
+    Get feedback on your song structure, emotions, language,
+    repeated hooks and suggested musical direction.
+  </p>
+
+  {lyricsError && (
+    <p className="recording-error">{lyricsError}</p>
+  )}
+
+  {lyricsAnalysis && (
+    <div className="analysis-results">
+      <h3>Lyrics Intelligence Report</h3>
+
+      <p>
+        Engine: {lyricsAnalysis.engine}
+      </p>
+
+      <p>
+        Genre: {lyricsAnalysis.genre}
+      </p>
+
+      <p>
+        Language: {lyricsAnalysis.language_assessment?.label}
+      </p>
+
+      <p>
+        Primary emotions:{" "}
+        {lyricsAnalysis.emotion_analysis?.primary_emotions?.join(", ") || "Not detected"}
+      </p>
+
+      <p>
+        Suggested BPM: {lyricsAnalysis.musical_direction?.suggested_bpm}
+      </p>
+
+      <h4>Song Structure</h4>
+
+      {lyricsAnalysis.song_structure?.map(
+        (section: any, index: number) => (
+          <div key={`${section.name}-${index}`}>
+            <strong>
+              {section.name.toUpperCase()}
+            </strong>
+            <p>{section.line_count} lines</p>
+          </div>
+        )
+      )}
+
+      <h4>Repeated Hooks</h4>
+
+      {lyricsAnalysis.hook_analysis?.repeated_phrases?.length > 0 ? (
+        lyricsAnalysis.hook_analysis.repeated_phrases.map(
+          (hook: any, index: number) => (
+            <p key={`${hook.phrase}-${index}`}>
+              {hook.phrase} — {hook.count} repetitions
+            </p>
+          )
+        )
+      ) : (
+        <p>No strong repeated hook detected.</p>
+      )}
+
+      <p>
+        {lyricsAnalysis.hook_analysis?.suggestion}
+      </p>
+
+      <h4>Analysis Limitations</h4>
+
+      {lyricsAnalysis.limitations?.map(
+        (item: string, index: number) => (
+          <p key={index}>• {item}</p>
+        )
+      )}
+    </div>
+  )}
+</div>
       <label className="field-label" htmlFor="artist-voice-sample">
         YOUR OWN SINGING VOICE SAMPLE
       </label>
