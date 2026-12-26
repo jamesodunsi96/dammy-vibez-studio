@@ -117,7 +117,9 @@ STOP_WORDS = {
 }
 
 HOOK_MIN_CONTENT_WORDS = 2
-
+YORUBA_HOOK_STOP_WORDS = {
+    "mo", "ti", "ni", "ko", "se", "wa", "fun",
+}
 
 def strip_accents(text):
     """Create a comparison form without changing displayed lyrics."""
