@@ -1,25 +1,22 @@
 
-"""DAMMY VIBES Lyrics Intelligence Engine.
+"""DAMMY VIBES MUSIC PRODUCTION STUDIO
+Lyrics Intelligence Engine.
 
-Version 0.1.0 — improved deterministic analysis foundation.
-
-This module analyses lyrics and creates structured musical guidance.
-It does not claim to generate melodies, singing or finished audio.
+Version 0.3.0
+Deterministic lyric analysis foundation.
 """
 
 import re
 import unicodedata
 from collections import Counter
 
+ENGINE_NAME = "DAMMY_VIBES_LYRICS_INTELLIGENCE"
+ENGINE_VERSION = "0.3.0"
+MAX_LYRICS_LENGTH = 20000
+
 SUPPORTED_GENRES = {
-    "Afrobeats",
-    "Afropop",
-    "Amapiano",
-    "Gospel",
-    "Hip-hop",
-    "R&B",
-    "Dancehall",
-    "Afro-fusion",
+    "Afrobeats", "Afropop", "Amapiano", "Gospel",
+    "Hip-hop", "R&B", "Dancehall", "Afro-fusion",
 }
 
 GENRE_DEFAULTS = {
@@ -33,14 +30,12 @@ GENRE_DEFAULTS = {
     "Afro-fusion": {"bpm": 102, "mood": "organic, expressive"},
 }
 
-# Stronger Yoruba indicators. Short ambiguous words are deliberately
-# excluded from the main confidence calculation.
 YORUBA_STRONG_MARKERS = {
     "olorun", "oluwa", "gbadura", "gbogbo", "dupe",
-    "ese", "ase", "emi", "iwo", "awa",
-    "awon", "okan", "ise", "ife", "ayo",
-    "bawo", "kilode", "ejo", "obinrin",
-    "okunrin", "ore", "oremi", "alagbara",
+    "ese", "ase", "emi", "iwo", "awa", "awon",
+    "okan", "ise", "ife", "ayo", "bawo", "kilode",
+    "ejo", "obinrin", "okunrin", "ore", "oremi",
+    "alagbara", "mo", "omo", "pupo",
 }
 
 YORUBA_SUPPORT_MARKERS = {
@@ -55,40 +50,52 @@ ENGLISH_MARKERS = {
     "day", "me", "we", "our", "give", "feel",
 }
 
+YORUBA_PHRASES = {
+    "mo dupe", "mo gbadura", "olorun mi", "oluwa mi",
+    "omo mi", "ife mi", "ase pupo", "ko si",
+    "emi ni", "mo ti sise", "mo ti gbadura",
+    "mo sise", "e se", "e jo", "ki lo de",
+    "bawo ni", "omo olorun", "olorun oba",
+    "oluwa oba", "mo nifẹ", "mo ni ife",
+}
+
 EMOTION_LEXICON = {
     "joy": {
         "joy", "happy", "happiness", "smile", "smiling",
         "dance", "dancing", "celebrate", "celebration",
         "party", "laugh", "laughter", "enjoy",
+        "ayo", "dun", "idunnu",
     },
     "love": {
         "love", "loved", "loving", "baby", "darling",
         "affection", "romance", "kiss", "beloved",
+        "ife", "olufe", "oremi",
     },
     "hope": {
         "hope", "hopeful", "tomorrow", "believe",
         "believing", "dream", "dreams", "victory",
         "shine", "shining", "rise", "rising",
-        "breakthrough", "future", "start", "coming",
+        "breakthrough", "future", "coming", "ayo",
     },
     "pain": {
         "pain", "painful", "hurt", "hurting", "cry",
         "crying", "tears", "lonely", "loneliness",
         "broken", "struggle", "struggling", "suffer",
         "suffering", "sad", "sadness", "grief",
+        "ibanuje", "ekun", "egbe",
     },
     "faith": {
         "god", "lord", "jesus", "faith", "grace",
         "pray", "prayed", "prayer", "prayers",
         "bless", "blessed", "blessing", "blessings",
         "grateful", "hallelujah", "olorun", "oluwa",
-        "gbadura",
+        "gbadura", "ase", "amin",
     },
     "confidence": {
         "king", "queen", "strong", "strength", "power",
         "powerful", "winner", "winning", "champion",
         "ready", "fearless", "determined", "success",
-        "greatness", "confident",
+        "greatness", "confident", "alagbara",
     },
 }
 
@@ -105,7 +112,6 @@ SECTION_LABELS = {
     "outro": "outro",
 }
 
-# Words that should not make an ordinary phrase look like a hook.
 STOP_WORDS = {
     "the", "and", "for", "but", "with", "that",
     "this", "you", "your", "are", "was", "were",
@@ -116,64 +122,50 @@ STOP_WORDS = {
     "do", "does", "did", "so", "as", "at",
 }
 
-HOOK_MIN_CONTENT_WORDS = 2
 YORUBA_HOOK_STOP_WORDS = {
     "mo", "ti", "ni", "ko", "se", "wa", "fun",
 }
 
-def strip_accents(text):
-    """Create a comparison form without changing displayed lyrics."""
-    normalized = unicodedata.normalize("NFD", text)
+HOOK_MIN_CONTENT_WORDS = 2
 
+
+def strip_accents(text):
+    """Remove accent marks for comparison only."""
+    normalized = unicodedata.normalize("NFD", text)
     return "".join(
-        char
-        for char in normalized
+        char for char in normalized
         if unicodedata.category(char) != "Mn"
     )
 
 
 def normalise_words(text):
-    """Tokenize words for basic English and Yoruba marker analysis."""
-    comparison_text = strip_accents(text.lower())
-    return re.findall(r"[a-z]+", comparison_text)
-
+    """Return normalized word tokens."""
+    text = strip_accents(text.lower())
+    return re.findall(r"[a-z]+", text)
 
 
 def clean_lyric_input(lyrics):
-    """Normalize pasted lyrics while preserving intentional line breaks."""
-
+    """Normalize pasted text and line breaks."""
     if not isinstance(lyrics, str):
         raise ValueError("Lyrics must be provided as text.")
 
-    # Normalize escaped line-break sequences.
     lyrics = lyrics.replace("\\r\\n", "\n")
     lyrics = lyrics.replace("\\n", "\n")
     lyrics = lyrics.replace("\\r", "\n")
-
-    # Normalize actual Windows, Mac and Unicode line breaks.
     lyrics = lyrics.replace("\r\n", "\n")
     lyrics = lyrics.replace("\r", "\n")
     lyrics = lyrics.replace("\u2028", "\n")
     lyrics = lyrics.replace("\u2029", "\n")
 
-    # Support pasted HTML line breaks.
     lyrics = re.sub(
-        r"<br\s*/?>",
-        "\n",
-        lyrics,
-        flags=re.IGNORECASE,
+        r"<br\s*/?>", "\n", lyrics, flags=re.IGNORECASE
     )
 
-    # Keep the existing pipe separator support.
-    lyrics = lyrics.replace("|", "\n")
-
-    return lyrics
-
+    return lyrics.replace("|", "\n")
 
 
 def split_sections(lyrics):
-    """Split lyrics by section labels and preserve individual lines."""
-
+    """Identify labelled song sections."""
     lyrics = clean_lyric_input(lyrics)
 
     labels_pattern = (
@@ -207,16 +199,15 @@ def split_sections(lyrics):
             continue
 
         label = line.strip("[] ").lower()
-        verse_match = re.fullmatch(r"verse\s+(\d+)", label)
+        verse_match = re.fullmatch(r"verse\s+\d+", label)
 
         if label in SECTION_LABELS or verse_match:
             save_section()
 
-            if verse_match:
-                current_name = "verse"
-            else:
-                current_name = SECTION_LABELS[label]
-
+            current_name = (
+                "verse" if verse_match
+                else SECTION_LABELS[label]
+            )
             current_lines.clear()
         else:
             current_lines.append(line)
@@ -225,65 +216,36 @@ def split_sections(lyrics):
     return sections
 
 
-
-
 def estimate_language(words):
-    """Estimate English and Yoruba indicators using words and phrases."""
-
+    """Estimate possible English and Yoruba indicators."""
     word_set = set(words)
     normalized_text = " ".join(words)
 
-    strong_yoruba_hits = len(
-        word_set & YORUBA_STRONG_MARKERS
-    )
-
-    support_yoruba_hits = len(
-        word_set & YORUBA_SUPPORT_MARKERS
-    )
-
-    english_hits = len(
-        word_set & ENGLISH_MARKERS
-    )
-
-    # Common Yoruba expressions after accent normalization.
-    yoruba_phrases = {
-        "mo dupe",
-        "mo gbadura",
-        "olorun mi",
-        "oluwa mi",
-        "omo mi",
-        "ife mi",
-        "ase pupo",
-        "ko si",
-        "emi ni",
-        "mo ti sise",
-        "mo ti gbadura",
-        "mo sise",
-        "mo gbadura",
-        "olorun",
-        "oluwa",
-        "e se",
-        "e jo",
-        "ki lo de",
-        "bawo ni",
-        "omo olorun",
-    }
+    strong_hits = len(word_set & YORUBA_STRONG_MARKERS)
+    support_hits = len(word_set & YORUBA_SUPPORT_MARKERS)
+    english_hits = len(word_set & ENGLISH_MARKERS)
 
     detected_phrases = sorted(
-        phrase
-        for phrase in yoruba_phrases
+        phrase for phrase in YORUBA_PHRASES
         if phrase in normalized_text
     )
 
-    yoruba_evidence = (
-        strong_yoruba_hits
-        + len(detected_phrases)
-        + min(support_yoruba_hits, 2)
+    # Do not count a standalone phrase again if its word
+    # is already included in the strong-marker count.
+    standalone_duplicates = {"olorun", "oluwa", "mo", "ayo"}
+
+    phrase_evidence = sum(
+        1 for phrase in detected_phrases
+        if phrase not in standalone_duplicates
     )
 
-    possible_mix = (
-        yoruba_evidence > 0 and english_hits > 0
+    yoruba_evidence = (
+        strong_hits
+        + phrase_evidence
+        + min(support_hits, 2)
     )
+
+    possible_mix = yoruba_evidence > 0 and english_hits > 0
 
     if possible_mix:
         label = "possible Yoruba-English mix"
@@ -297,7 +259,7 @@ def estimate_language(words):
     return {
         "label": label,
         "yoruba_marker_hits": yoruba_evidence,
-        "strong_yoruba_marker_hits": strong_yoruba_hits,
+        "strong_yoruba_marker_hits": strong_hits,
         "english_marker_hits": english_hits,
         "yoruba_phrases_detected": detected_phrases,
         "possible_code_switching": possible_mix,
@@ -309,10 +271,8 @@ def estimate_language(words):
     }
 
 
-
 def estimate_emotions(words):
-    """Estimate emotional themes using keyword evidence."""
-
+    """Estimate emotional themes from English and selected Yoruba terms."""
     counts = {
         emotion: sum(
             1 for word in words if word in terms
@@ -326,19 +286,28 @@ def estimate_emotions(words):
     )
 
     selected = [
-        name
-        for name, count in ranked
-        if count > 0
+        name for name, count in ranked if count > 0
     ][:3]
 
-    return selected or [
-        "not enough evidence; ask artist"
-    ]
+    return selected or ["not enough evidence; ask artist"]
+
+
+def analyse_emotion_details(words):
+    """Return transparent emotion counts as well as the main themes."""
+    counts = {
+        emotion: sum(1 for word in words if word in terms)
+        for emotion, terms in EMOTION_LEXICON.items()
+    }
+
+    return {
+        "primary_emotions": estimate_emotions(words),
+        "keyword_counts": counts,
+        "method": "Keyword indicators; context and artist review required.",
+    }
 
 
 def estimate_syllables(line):
-    """Rough English-style estimate; Yoruba needs pronunciation review."""
-
+    """Rough English-style syllable estimate, not Yoruba prosody."""
     words = normalise_words(line)
     total = 0
 
@@ -355,8 +324,7 @@ def estimate_syllables(line):
 
 
 def find_repeated_phrases(lines):
-    """Find meaningful repeated phrases and suppress nested duplicates."""
-
+    """Find repeated meaningful phrases without nested duplicates."""
     phrase_counts = Counter()
 
     for line in lines:
@@ -367,10 +335,10 @@ def find_repeated_phrases(lines):
                 phrase = words[index:index + size]
 
                 content_words = [
-    word for word in phrase
-    if word not in STOP_WORDS
-    and word not in YORUBA_HOOK_STOP_WORDS
-]
+                    word for word in phrase
+                    if word not in STOP_WORDS
+                    and word not in YORUBA_HOOK_STOP_WORDS
+                ]
 
                 if len(content_words) < HOOK_MIN_CONTENT_WORDS:
                     continue
@@ -390,19 +358,24 @@ def find_repeated_phrases(lines):
     selected = []
 
     for phrase, count in repeated:
-        words = phrase.split()
+        phrase_words = phrase.split()
         nested = False
 
         for longer_phrase, longer_count in selected:
             longer_words = longer_phrase.split()
 
-            if len(longer_words) <= len(words):
+            if len(longer_words) <= len(phrase_words):
                 continue
 
-            for i in range(len(longer_words) - len(words) + 1):
-                if longer_words[i:i + len(words)] == words:
-                    if longer_count >= count:
-                        nested = True
+            for index in range(
+                len(longer_words) - len(phrase_words) + 1
+            ):
+                if (
+                    longer_words[index:index + len(phrase_words)]
+                    == phrase_words
+                    and longer_count >= count
+                ):
+                    nested = True
                     break
 
             if nested:
@@ -422,14 +395,11 @@ def find_repeated_phrases(lines):
 
 
 def analyse_repeated_words(words):
-    """Identify repeated meaningful words, excluding common filler."""
+    """Find frequently repeated meaningful words."""
     counts = Counter(words)
 
     return [
-        {
-            "word": word,
-            "count": count,
-        }
+        {"word": word, "count": count}
         for word, count in counts.most_common(10)
         if count >= 3
         and len(word) > 2
@@ -438,10 +408,8 @@ def analyse_repeated_words(words):
 
 
 def analyse_section_balance(sections):
-    """Describe the basic structure without inventing missing sections."""
-
+    """Summarize the song's labelled structure."""
     names = [section["name"] for section in sections]
-
     counts = Counter(names)
 
     return {
@@ -457,12 +425,11 @@ def analyse_section_balance(sections):
 
 
 def analyse_lyrics(lyrics, genre):
-    """Create a first-pass song analysis from supplied lyrics."""
-
+    """Create a structured first-pass analysis of supplied lyrics."""
     if not isinstance(lyrics, str) or not lyrics.strip():
         raise ValueError("Please provide song lyrics.")
 
-    if len(lyrics) > 20000:
+    if len(lyrics) > MAX_LYRICS_LENGTH:
         raise ValueError(
             "Lyrics are too long. Maximum is 20,000 characters."
         )
@@ -471,15 +438,15 @@ def analyse_lyrics(lyrics, genre):
         raise ValueError("Please select a supported genre.")
 
     cleaned_lyrics = clean_lyric_input(lyrics.strip())
-
     sections = split_sections(cleaned_lyrics)
     words = normalise_words(cleaned_lyrics)
-    defaults = GENRE_DEFAULTS[genre]
 
     if not sections:
         raise ValueError(
             "No lyric lines were found. Please check your lyrics."
         )
+
+    defaults = GENRE_DEFAULTS[genre]
 
     all_lines = [
         line
@@ -490,17 +457,12 @@ def analyse_lyrics(lyrics, genre):
     repeated_words = analyse_repeated_words(words)
     repeated_phrases = find_repeated_phrases(all_lines)
 
-    section_names = [
-        section["name"]
-        for section in sections
-    ]
-
+    section_names = [section["name"] for section in sections]
     has_chorus = "chorus" in section_names
     has_verse = "verse" in section_names
 
     syllables = [
-        estimate_syllables(line)
-        for line in all_lines
+        estimate_syllables(line) for line in all_lines
     ]
 
     section_balance = analyse_section_balance(sections)
@@ -530,14 +492,15 @@ def analyse_lyrics(lyrics, genre):
         )
 
     return {
-        "engine": "DAMMY_VIBES_LYRICS_INTELLIGENCE",
-        "version": "0.2.0",
+        "engine": ENGINE_NAME,
+        "version": ENGINE_VERSION,
         "analysis_type": "deterministic_foundation",
         "genre": genre,
 
         "language_assessment": estimate_language(words),
 
         "emotional_indicators": estimate_emotions(words),
+        "emotion_analysis": analyse_emotion_details(words),
 
         "song_structure": sections,
 
@@ -567,21 +530,24 @@ def analyse_lyrics(lyrics, genre):
         "lyric_rhythm": {
             "rough_syllable_estimates_per_line": syllables,
             "warning": (
-                "Approximate English-style estimates only; "
-                "not reliable for Yoruba or other tonal-language prosody."
+                "Approximate English-style estimates only. "
+                "Not reliable for Yoruba or other tonal-language "
+                "pronunciation and prosody."
             ),
         },
 
         "repeated_words": repeated_words,
 
-        # Retain this top-level field for compatibility with earlier output.
+        # Preserve the earlier top-level response field.
         "repeated_phrases": repeated_phrases,
 
         "limitations": [
-            "This version uses rules, not a trained generative AI model.",
-            "Language and emotion labels require artist review.",
+            "This version uses deterministic rules, not a trained generative AI model.",
+            "Language detection is indicative and requires artist review.",
+            "Emotion keywords cannot fully understand lyrical context or sarcasm.",
             "Yoruba syllable and pronunciation analysis is approximate.",
             "Repeated phrases are suggestions, not confirmed musical hooks.",
+            "BPM and mood are genre-based suggestions, not audio measurements.",
             "It does not generate melodies, singing or audio.",
         ],
     }
