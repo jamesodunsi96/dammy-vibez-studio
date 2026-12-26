@@ -892,7 +892,7 @@ def song_generation_status():
         "ok": True,
         "song_generation": get_generation_status(),
     }
-    @app.post("/analyse-lyrics")
+@app.post("/analyse-lyrics")
 async def analyse_song_lyrics(
     lyrics: str = Form(...),
     genre: str = Form(...)
