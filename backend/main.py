@@ -7,13 +7,16 @@ import numpy as np
 import soundfile as sf
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from scipy.signal import butter, sosfiltfilt
 
 logger = logging.getLogger(__name__)
 app = FastAPI(title="DAMMY VIBES Audio Engine")
-
+class LyricsLinesRequest(BaseModel):
+    lyrics_lines: list[str]
+    genre: str
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
