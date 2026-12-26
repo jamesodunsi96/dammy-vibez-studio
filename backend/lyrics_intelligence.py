@@ -223,10 +223,12 @@ def split_sections(lyrics):
     return sections
 
 
+
 def estimate_language(words):
-    """Estimate language indicators, not full language detection."""
+    """Estimate English/Yoruba indicators using words and phrases."""
 
     word_set = set(words)
+    normalized_text = " ".join(words)
 
     strong_yoruba_hits = len(
         word_set & YORUBA_STRONG_MARKERS
@@ -240,14 +242,37 @@ def estimate_language(words):
         word_set & ENGLISH_MARKERS
     )
 
-    # Ambiguous short Yoruba words are supporting evidence only.
-    yoruba_evidence = strong_yoruba_hits + min(
-        support_yoruba_hits, 2
+    # Recognize common Yoruba expressions after accent normalization.
+    yoruba_phrases = {
+        "mo dupe",
+        "mo gbadura",
+        "mo ti",
+        "olorun mi",
+        "oluwa mi",
+        "omo mi",
+        "ife mi",
+        "ase pupo",
+        "ko si",
+        "emi ni",
+        "mo nife",
+    }
+
+    detected_phrases = sorted(
+        phrase
+        for phrase in yoruba_phrases
+        if phrase in normalized_text
     )
 
-    if strong_yoruba_hits > 0 and english_hits > 0:
+    # Phrase evidence is stronger than isolated ambiguous short words.
+    yoruba_evidence = (
+        strong_yoruba_hits
+        + len(detected_phrases)
+        + min(support_yoruba_hits, 2)
+    )
+
+    if yoruba_evidence > 0 and english_hits > 0:
         label = "possible Yoruba-English mix"
-    elif strong_yoruba_hits > 0:
+    elif yoruba_evidence > 0:
         label = "possible Yoruba presence"
     elif english_hits > 0:
         label = "English indicators"
@@ -259,9 +284,17 @@ def estimate_language(words):
         "yoruba_marker_hits": yoruba_evidence,
         "strong_yoruba_marker_hits": strong_yoruba_hits,
         "english_marker_hits": english_hits,
+        "yoruba_phrases_detected": detected_phrases,
+        "code_switching_detected": (
+            yoruba_evidence > 0 and english_hits > 0
+        ),
         "confidence": "low; confirm with the artist",
-        "method": "keyword indicators, not full language detection",
+        "method": (
+            "Normalized keyword and phrase indicators; "
+            "not full language detection."
+        ),
     }
+
 
 
 def estimate_emotions(words):
