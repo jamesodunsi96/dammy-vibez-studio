@@ -225,7 +225,6 @@ def split_sections(lyrics):
 
 
 def estimate_language(words):
-def estimate_language(words):
     """Estimate English/Yoruba indicators using words and phrases."""
 
     word_set = set(words)
