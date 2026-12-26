@@ -893,19 +893,30 @@ def song_generation_status():
         "song_generation": get_generation_status(),
     }
     
-@app.post("/analyse-lyrics")
-async def analyse_song_lyrics(
-    lyrics: str = Form(...),
-    genre: str = Form(...)
-):
-    """Analyse submitted lyrics and return a song blueprint."""
+@app.post("/analyse-lyrics-json")
+async def analyse_song_lyrics_json(request: LyricsLinesRequest):
+    """
+    Analyse lyrics supplied as individual lines.
+    JSON input preserves line boundaries.
+    """
 
     from lyrics_intelligence import analyse_lyrics
 
     try:
+        if not request.lyrics_lines:
+            raise ValueError("Please provide song lyrics.")
+
+        if not any(line.strip() for line in request.lyrics_lines):
+            raise ValueError("Please provide song lyrics.")
+
+        if not all(isinstance(line, str) for line in request.lyrics_lines):
+            raise ValueError("Every lyric line must be text.")
+
+        lyrics = "\n".join(request.lyrics_lines)
+
         report = analyse_lyrics(
             lyrics=lyrics,
-            genre=genre
+            genre=request.genre
         )
 
         return {
@@ -917,12 +928,11 @@ async def analyse_song_lyrics(
         raise HTTPException(400, str(error))
 
     except Exception as error:
-        logger.exception("Lyrics analysis failed")
+        logger.exception("JSON lyrics analysis failed")
         raise HTTPException(
             500,
             "Lyrics analysis failed. Please try again."
         ) from error
-
 @app.post("/create-composition-blueprint")
 async def create_song_composition(
     lyrics: str = Form(...),
