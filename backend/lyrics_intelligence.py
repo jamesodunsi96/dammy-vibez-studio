@@ -1,6 +1,6 @@
 
 """DAMMY VIBES MUSIC PRODUCTION STUDIO
-Lyrics Intelligence Engine V2.0.0
+Lyrics Intelligence Engine V3.0.0
 
 Deterministic bilingual lyric analysis.
 No paid APIs or external AI services.
@@ -11,7 +11,7 @@ import unicodedata
 from collections import Counter
 
 ENGINE_NAME = "DAMMY_VIBES_LYRICS_INTELLIGENCE"
-ENGINE_VERSION = "2.0.0"
+ENGINE_VERSION = "3.0.0"
 MAX_LYRICS_LENGTH = 20000
 
 SUPPORTED_GENRES = {
