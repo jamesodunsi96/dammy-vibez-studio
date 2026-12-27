@@ -1,5 +1,5 @@
 
-name: Lyrics Intelligence V3 Tests
+name: Lyrics Intelligence V3 and Frontend Checks
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
+  python-tests:
     runs-on: ubuntu-latest
 
     steps:
@@ -23,5 +23,23 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Run lyrics intelligence tests
+      - name: Run Python tests
         run: python -m unittest discover -s backend -p "test_*.py" -v
+
+  frontend-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install frontend dependencies
+        run: npm install
+
+      - name: Build frontend
+        run: npm run build
