@@ -711,6 +711,7 @@ def analyse_lyrics(lyrics, genre):
 
     repeated_words = analyse_repeated_words(words)
     repeated_phrases = find_repeated_phrases(all_lines)
+    chorus_report = analyse_chorus_memorability(sections)
     section_names = [section["name"] for section in sections]
 
     has_chorus = "chorus" in section_names
