@@ -322,44 +322,69 @@ def estimate_syllables(line):
 
     return total
 
-
 def find_repeated_phrases(lines):
-    """Find repeated meaningful phrases without nested duplicates."""
-    phrase_counts = Counter()
+    """Find meaningful repeated hooks without noisy fragments."""
+    exact_lines = Counter()
+    phrase_line_counts = {}
 
-    for line in lines:
+    for line_number, line in enumerate(lines):
         words = normalise_words(line)
 
-        for size in (2, 3, 4):
+        if not words:
+            continue
+
+        normalized_line = " ".join(words)
+        exact_lines[normalized_line] += 1
+
+        for size in range(3, min(6, len(words)) + 1):
             for index in range(len(words) - size + 1):
-                phrase = words[index:index + size]
+                phrase_words = words[index:index + size]
 
                 content_words = [
-                    word for word in phrase
+                    word for word in phrase_words
                     if word not in STOP_WORDS
                     and word not in YORUBA_HOOK_STOP_WORDS
                 ]
 
-                if len(content_words) < HOOK_MIN_CONTENT_WORDS:
+                if len(content_words) < 2:
                     continue
 
-                phrase_counts[" ".join(phrase)] += 1
+                phrase = " ".join(phrase_words)
 
-    repeated = [
-        (phrase, count)
-        for phrase, count in phrase_counts.items()
-        if count >= 2
-    ]
+                if phrase not in phrase_line_counts:
+                    phrase_line_counts[phrase] = set()
 
-    repeated.sort(
-        key=lambda item: (-len(item[0].split()), -item[1])
+                phrase_line_counts[phrase].add(line_number)
+
+    candidates = {}
+
+    # Complete repeated lyric lines receive priority.
+    for phrase, count in exact_lines.items():
+        if count >= 2:
+            candidates[phrase] = count
+
+    # Find meaningful phrases repeated across different lines.
+    for phrase, source_lines in phrase_line_counts.items():
+        if len(source_lines) >= 2:
+            candidates[phrase] = max(
+                candidates.get(phrase, 0),
+                len(source_lines)
+            )
+
+    # Prefer longer phrases and remove overlapping fragments.
+    ordered = sorted(
+        candidates.items(),
+        key=lambda item: (
+            -len(item[0].split()),
+            -item[1]
+        )
     )
 
     selected = []
 
-    for phrase, count in repeated:
+    for phrase, count in ordered:
         phrase_words = phrase.split()
-        nested = False
+        is_fragment = False
 
         for longer_phrase, longer_count in selected:
             longer_words = longer_phrase.split()
@@ -375,179 +400,27 @@ def find_repeated_phrases(lines):
                     == phrase_words
                     and longer_count >= count
                 ):
-                    nested = True
+                    is_fragment = True
                     break
 
-            if nested:
+            if is_fragment:
                 break
 
-        if not nested:
+        if not is_fragment:
             selected.append((phrase, count))
+
+        if len(selected) >= 10:
+            break
 
     return [
         {
             "phrase": phrase,
             "count": count,
-            "type": "possible_repeated_hook",
+            "type": "possible_repeated_hook"
         }
-        for phrase, count in selected[:10]
+        for phrase, count in selected
     ]
 
 
-def analyse_repeated_words(words):
-    """Find frequently repeated meaningful words."""
-    counts = Counter(words)
 
-    return [
-        {"word": word, "count": count}
-        for word, count in counts.most_common(10)
-        if count >= 3
-        and len(word) > 2
-        and word not in STOP_WORDS
-    ]
-
-
-def analyse_section_balance(sections):
-    """Summarize the song's labelled structure."""
-    names = [section["name"] for section in sections]
-    counts = Counter(names)
-
-    return {
-        "section_order": names,
-        "verse_count": counts.get("verse", 0),
-        "chorus_count": counts.get("chorus", 0),
-        "intro_count": counts.get("intro", 0),
-        "pre_chorus_count": counts.get("pre_chorus", 0),
-        "bridge_count": counts.get("bridge", 0),
-        "outro_count": counts.get("outro", 0),
-        "has_repeated_chorus_section": counts.get("chorus", 0) > 1,
-    }
-
-
-def analyse_lyrics(lyrics, genre):
-    """Create a structured first-pass analysis of supplied lyrics."""
-    if not isinstance(lyrics, str) or not lyrics.strip():
-        raise ValueError("Please provide song lyrics.")
-
-    if len(lyrics) > MAX_LYRICS_LENGTH:
-        raise ValueError(
-            "Lyrics are too long. Maximum is 20,000 characters."
-        )
-
-    if genre not in SUPPORTED_GENRES:
-        raise ValueError("Please select a supported genre.")
-
-    cleaned_lyrics = clean_lyric_input(lyrics.strip())
-    sections = split_sections(cleaned_lyrics)
-    words = normalise_words(cleaned_lyrics)
-
-    if not sections:
-        raise ValueError(
-            "No lyric lines were found. Please check your lyrics."
-        )
-
-    defaults = GENRE_DEFAULTS[genre]
-
-    all_lines = [
-        line
-        for section in sections
-        for line in section["lines"]
-    ]
-
-    repeated_words = analyse_repeated_words(words)
-    repeated_phrases = find_repeated_phrases(all_lines)
-
-    section_names = [section["name"] for section in sections]
-    has_chorus = "chorus" in section_names
-    has_verse = "verse" in section_names
-
-    syllables = [
-        estimate_syllables(line) for line in all_lines
-    ]
-
-    section_balance = analyse_section_balance(sections)
-
-    if not has_chorus:
-        structure_suggestion = (
-            "Consider adding a clearly marked chorus or hook."
-        )
-    elif not has_verse:
-        structure_suggestion = (
-            "A chorus is identified. Consider adding a verse."
-        )
-    else:
-        structure_suggestion = (
-            "A verse and chorus are identified."
-        )
-
-    if repeated_phrases:
-        hook_suggestion = (
-            "Repeated meaningful phrases were found. "
-            "Review them as possible hooks."
-        )
-    else:
-        hook_suggestion = (
-            "No strong repeated hook was identified. "
-            "The artist may choose to repeat a memorable line."
-        )
-
-    return {
-        "engine": ENGINE_NAME,
-        "version": ENGINE_VERSION,
-        "analysis_type": "deterministic_foundation",
-        "genre": genre,
-
-        "language_assessment": estimate_language(words),
-
-        "emotional_indicators": estimate_emotions(words),
-        "emotion_analysis": analyse_emotion_details(words),
-
-        "song_structure": sections,
-
-        "structure_checks": {
-            "has_verse": has_verse,
-            "has_chorus": has_chorus,
-            "has_intro": "intro" in section_names,
-            "has_pre_chorus": "pre_chorus" in section_names,
-            "has_bridge": "bridge" in section_names,
-            "has_outro": "outro" in section_names,
-            "line_count": len(all_lines),
-            "section_balance": section_balance,
-            "suggestion": structure_suggestion,
-        },
-
-        "hook_analysis": {
-            "repeated_phrases": repeated_phrases,
-            "suggestion": hook_suggestion,
-        },
-
-        "musical_direction": {
-            "suggested_bpm": defaults["bpm"],
-            "suggested_mood": defaults["mood"],
-            "tempo_is_suggestion_only": True,
-        },
-
-        "lyric_rhythm": {
-            "rough_syllable_estimates_per_line": syllables,
-            "warning": (
-                "Approximate English-style estimates only. "
-                "Not reliable for Yoruba or other tonal-language "
-                "pronunciation and prosody."
-            ),
-        },
-
-        "repeated_words": repeated_words,
-
-        # Preserve the earlier top-level response field.
-        "repeated_phrases": repeated_phrases,
-
-        "limitations": [
-            "This version uses deterministic rules, not a trained generative AI model.",
-            "Language detection is indicative and requires artist review.",
-            "Emotion keywords cannot fully understand lyrical context or sarcasm.",
-            "Yoruba syllable and pronunciation analysis is approximate.",
-            "Repeated phrases are suggestions, not confirmed musical hooks.",
-            "BPM and mood are genre-based suggestions, not audio measurements.",
-            "It does not generate melodies, singing or audio.",
-        ],
-    }
+                                "
