@@ -420,7 +420,3 @@ def find_repeated_phrases(lines):
         }
         for phrase, count in selected
     ]
-
-
-
-                                "
