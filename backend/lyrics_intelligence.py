@@ -781,8 +781,9 @@ def analyse_lyrics(lyrics, genre):
         "lyric_rhythm": analyse_rhythm(all_lines),
         "repeated_words": repeated_words,
         
-        "repeated_words": repeated_words,
-                "v3_review": {
+                "repeated_words": repeated_words,
+        "repeated_phrases": repeated_phrases,
+        "v3_review": {
             "language_by_section": analyse_language_by_section(sections),
             "chorus_memorability": chorus_report,
             "line_level_feedback": analyse_line_writing(sections),
@@ -791,7 +792,6 @@ def analyse_lyrics(lyrics, genre):
             ),
             "method": "Deterministic text heuristics; suggestions require artist review."
         },
-        "repeated_phrases": repeated_phrases,
         "limitations": [
             "This is deterministic rule-based analysis, not a trained generative AI model.",
             "Yoruba and English detection uses indicators and may misclassify words.",
