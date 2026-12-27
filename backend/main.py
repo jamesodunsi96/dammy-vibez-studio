@@ -994,6 +994,57 @@ async def create_song_composition(
             500,
             "Could not create the composition blueprint."
         ) from error
+@app.get("/test-professional-afrobeats")
+def test_professional_afrobeats(
+    bpm: int = 104,
+    duration: int = 30,
+    key: str = "A",
+    energy: str = "medium",
+    seed: int = 7
+):
+    from professional_afrobeats_engine import render_professional_afrobeats
 
+    try:
+        if not 8 <= duration <= 180:
+            raise HTTPException(400, "Duration must be 8–180 seconds.")
+
+        audio = render_professional_afrobeats(
+            duration=duration,
+            bpm=bpm,
+            key=key,
+            energy=energy,
+            seed=seed
+        )
+
+        output = io.BytesIO()
+
+        sf.write(
+            output,
+            audio,
+            22050,
+            format="WAV",
+            subtype="PCM_16"
+        )
+
+        output.seek(0)
+
+        return StreamingResponse(
+            output,
+            media_type="audio/wav",
+            headers={
+                "Content-Disposition":
+                'attachment; filename="dammy-vibes-professional-afrobeats-test.wav"'
+            }
+        )
+
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+
+    except Exception as error:
+        logger.exception("Professional Afrobeats test failed")
+        raise HTTPException(
+            500,
+            "Professional Afrobeats test failed."
+        ) from error
 
         
