@@ -658,71 +658,100 @@ async function analyseMyLyrics() {
     <p className="recording-error">{lyricsError}</p>
   )}
 
-  {lyricsAnalysis && (
-    <div className="analysis-results">
-      <h3>Lyrics Intelligence Report</h3>
 
+{lyricsAnalysis && (
+  <div className="analysis-results">
+    <h3>Lyrics Intelligence V3 Report</h3>
+
+    <p><strong>Engine:</strong> {lyricsAnalysis.engine} · Version {lyricsAnalysis.version}</p>
+    <p><strong>Genre:</strong> {lyricsAnalysis.genre}</p>
+    <p><strong>Language:</strong> {lyricsAnalysis.language_assessment?.label || "Not detected"}</p>
+    <p>
+      <strong>Primary emotions:</strong>{" "}
+      {lyricsAnalysis.emotion_analysis?.primary_emotions?.join(", ") || "Not detected"}
+    </p>
+    <p><strong>Suggested BPM:</strong> {lyricsAnalysis.musical_direction?.suggested_bpm ?? "Not available"}</p>
+
+    <h4>Song Structure</h4>
+    {lyricsAnalysis.song_structure?.map((section: any, index: number) => (
+      <div key={`${section.name}-${index}`}>
+        <strong>{section.name.toUpperCase()}</strong>
+        <p>{section.line_count} lines</p>
+      </div>
+    ))}
+
+    <h4>Repeated Hooks</h4>
+    {lyricsAnalysis.hook_analysis?.repeated_phrases?.length > 0 ? (
+      lyricsAnalysis.hook_analysis.repeated_phrases.map((hook: any, index: number) => (
+        <p key={`${hook.phrase}-${index}`}>
+          {hook.phrase} — {hook.count} repetitions
+        </p>
+      ))
+    ) : (
+      <p>No strong repeated hook detected.</p>
+    )}
+    <p>{lyricsAnalysis.hook_analysis?.suggestion}</p>
+
+    <h4>V3 Language Analysis by Section</h4>
+    {lyricsAnalysis.v3_review?.language_by_section?.length > 0 ? (
+      lyricsAnalysis.v3_review.language_by_section.map((item: any, index: number) => (
+        <div key={`${item.section}-${index}`}>
+          <strong>{item.section.toUpperCase()}</strong>
+          <p>Language: {item.language_assessment}</p>
+          <p>Possible code-switching: {item.possible_code_switching ? "Yes" : "Not detected"}</p>
+        </div>
+      ))
+    ) : (
+      <p>Section language analysis is unavailable.</p>
+    )}
+
+    <h4>Chorus Memorability Review</h4>
+    <p>
+      {lyricsAnalysis.v3_review?.chorus_memorability?.status || "Not available"}
+    </p>
+    {lyricsAnalysis.v3_review?.chorus_memorability?.score != null && (
       <p>
-        Engine: {lyricsAnalysis.engine}
+        Heuristic review score: {lyricsAnalysis.v3_review.chorus_memorability.score}/100
       </p>
+    )}
+    <p>
+      This is a songwriting heuristic, not a prediction of a hit song.
+    </p>
+    {lyricsAnalysis.v3_review?.chorus_memorability?.signals?.map((signal: string, index: number) => (
+      <p key={index}>• {signal}</p>
+    ))}
+    <p>
+      {lyricsAnalysis.v3_review?.chorus_memorability?.suggestion}
+    </p>
 
-      <p>
-        Genre: {lyricsAnalysis.genre}
-      </p>
+    <h4>Line-by-Line Songwriting Feedback</h4>
+    {lyricsAnalysis.v3_review?.line_level_feedback?.length > 0 ? (
+      lyricsAnalysis.v3_review.line_level_feedback.map((item: any, index: number) => (
+        <div key={`${item.section}-${item.line_number}-${index}`}>
+          <strong>{item.section.toUpperCase()} · Line {item.line_number}</strong>
+          <p>{item.line}</p>
+          <p>Rough syllable estimate: {item.rough_syllable_estimate}</p>
+          {item.feedback?.map((note: string, noteIndex: number) => (
+            <p key={noteIndex}>• {note}</p>
+          ))}
+        </div>
+      ))
+    ) : (
+      <p>Line-level feedback is unavailable.</p>
+    )}
 
-      <p>
-        Language: {lyricsAnalysis.language_assessment?.label}
-      </p>
+    <h4>Additional Songwriting Notes</h4>
+    {lyricsAnalysis.v3_review?.songwriting_notes?.map((note: string, index: number) => (
+      <p key={index}>• {note}</p>
+    ))}
 
-      <p>
-        Primary emotions:{" "}
-        {lyricsAnalysis.emotion_analysis?.primary_emotions?.join(", ") || "Not detected"}
-      </p>
+    <h4>Analysis Limitations</h4>
+    {lyricsAnalysis.limitations?.map((item: string, index: number) => (
+      <p key={index}>• {item}</p>
+    ))}
+  </div>
+)}
 
-      <p>
-        Suggested BPM: {lyricsAnalysis.musical_direction?.suggested_bpm}
-      </p>
-
-      <h4>Song Structure</h4>
-
-      {lyricsAnalysis.song_structure?.map(
-        (section: any, index: number) => (
-          <div key={`${section.name}-${index}`}>
-            <strong>
-              {section.name.toUpperCase()}
-            </strong>
-            <p>{section.line_count} lines</p>
-          </div>
-        )
-      )}
-
-      <h4>Repeated Hooks</h4>
-
-      {lyricsAnalysis.hook_analysis?.repeated_phrases?.length > 0 ? (
-        lyricsAnalysis.hook_analysis.repeated_phrases.map(
-          (hook: any, index: number) => (
-            <p key={`${hook.phrase}-${index}`}>
-              {hook.phrase} — {hook.count} repetitions
-            </p>
-          )
-        )
-      ) : (
-        <p>No strong repeated hook detected.</p>
-      )}
-
-      <p>
-        {lyricsAnalysis.hook_analysis?.suggestion}
-      </p>
-
-      <h4>Analysis Limitations</h4>
-
-      {lyricsAnalysis.limitations?.map(
-        (item: string, index: number) => (
-          <p key={index}>• {item}</p>
-        )
-      )}
-    </div>
-  )}
 </div>
       <label className="field-label" htmlFor="artist-voice-sample">
         YOUR OWN SINGING VOICE SAMPLE
