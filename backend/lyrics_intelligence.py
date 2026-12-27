@@ -527,6 +527,161 @@ def analyse_section_writing(sections):
 
     return feedback
 
+def analyse_language_by_section(sections):
+    """Check Yoruba and English indicators in each song section."""
+    results = []
+
+    for section in sections:
+        words = normalise_words(" ".join(section["lines"]))
+        assessment = estimate_language(words)
+
+        results.append({
+            "section": section["name"],
+            "language_assessment": assessment["label"],
+            "yoruba_marker_hits": assessment["yoruba_marker_hits"],
+            "english_marker_hits": assessment["english_marker_hits"],
+            "possible_code_switching": assessment["possible_code_switching"],
+        })
+
+    return results
+
+
+def analyse_chorus_memorability(sections):
+    """Review chorus repetition and length using transparent heuristics."""
+    choruses = [
+        section for section in sections
+        if section["name"] == "chorus"
+    ]
+
+    if not choruses:
+        return {
+            "status": "no labelled chorus found",
+            "score": None,
+            "signals": [],
+            "suggestion": "Label the intended chorus for a separate review.",
+            "score_is_not_a_hit_prediction": True,
+        }
+
+    lines = [
+        line.strip()
+        for section in choruses
+        for line in section["lines"]
+        if line.strip()
+    ]
+
+    normalized = [
+        " ".join(normalise_words(line))
+        for line in lines
+    ]
+
+    counts = Counter(normalized)
+    repeated_lines = [
+        line for line, count in counts.items()
+        if line and count > 1
+    ]
+
+    words = [
+        word for line in lines
+        for word in normalise_words(line)
+    ]
+
+    signals = []
+
+    if repeated_lines:
+        signals.append("Repeated chorus lines may support listener recall.")
+
+    if 8 <= len(words) <= 60:
+        signals.append("Chorus length is within a compact review range.")
+
+    if not signals:
+        signals.append("Review the chorus for a clear central phrase.")
+
+    score = min(
+        100,
+        (40 if repeated_lines else 10)
+        + (30 if 8 <= len(words) <= 60 else 10)
+        + (20 if len(set(words)) >= 3 else 5)
+    )
+
+    return {
+        "status": "heuristic review only",
+        "chorus_count": len(choruses),
+        "word_count": len(words),
+        "repeated_lines": repeated_lines[:5],
+        "signals": signals,
+        "score": score,
+        "score_is_not_a_hit_prediction": True,
+        "suggestion": "Sing the chorus over the beat and ask listeners which line they remember.",
+    }
+
+
+def analyse_line_writing(sections):
+    """Provide practical feedback on individual lyric lines."""
+    feedback = []
+
+    for section in sections:
+        for index, line in enumerate(section["lines"], start=1):
+            words = normalise_words(line)
+            syllables = estimate_syllables(line)
+            notes = []
+
+            if len(words) <= 3:
+                notes.append("Short line: check whether it needs a response or musical space.")
+
+            if len(words) >= 16:
+                notes.append("Long line: check breathing, phrasing and possible splitting.")
+
+            if len(words) >= 5 and len(set(words)) <= 2:
+                notes.append("Repeated wording dominates this line; confirm it is intentional.")
+
+            if not notes:
+                notes.append("Review clarity, natural delivery and fit with the beat.")
+
+            feedback.append({
+                "section": section["name"],
+                "line_number": index,
+                "line": line,
+                "word_count": len(words),
+                "rough_syllable_estimate": syllables,
+                "feedback": notes,
+            })
+
+    return feedback
+
+
+def build_v3_songwriting_notes(sections, chorus_report):
+    """Create additional structure-aware songwriting suggestions."""
+    names = [section["name"] for section in sections]
+    notes = []
+
+    if "verse" in names and "chorus" in names:
+        notes.append(
+            "Check that the verse develops the story "
+            "while the chorus carries the central message."
+        )
+
+    if names.count("chorus") > 1:
+        notes.append(
+            "Compare repeated chorus sections to confirm hook consistency."
+        )
+
+    if "bridge" not in names:
+        notes.append(
+            "A bridge is optional; add one only if the song needs a fresh turn."
+        )
+
+    if chorus_report.get("repeated_lines"):
+        notes.append(
+            "Review repeated chorus lines to confirm that repetition feels intentional."
+        )
+
+    if not notes:
+        notes.append(
+            "Clarify the song's central message and review each section's role."
+        )
+
+    return notes
+
 
 def analyse_lyrics(lyrics, genre):
     """Create a structured first-pass analysis of supplied lyrics."""
