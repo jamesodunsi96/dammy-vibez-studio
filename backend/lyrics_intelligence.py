@@ -740,7 +740,7 @@ def analyse_lyrics(lyrics, genre):
     return {
         "engine": ENGINE_NAME,
         "version": ENGINE_VERSION,
-        "analysis_type": "deterministic_rule_based_v2",
+        "analysis_type": "deterministic_rule_based_v3",
         "genre": genre,
         "language_assessment": estimate_language(words),
         "emotional_indicators": analyse_emotion_details(
