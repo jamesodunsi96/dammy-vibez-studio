@@ -780,8 +780,6 @@ def analyse_lyrics(lyrics, genre):
         },
         "lyric_rhythm": analyse_rhythm(all_lines),
         "repeated_words": repeated_words,
-        
-                "repeated_words": repeated_words,
         "repeated_phrases": repeated_phrases,
         "v3_review": {
             "language_by_section": analyse_language_by_section(sections),
