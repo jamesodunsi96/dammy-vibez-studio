@@ -624,4 +624,18 @@ def analyse_lyrics(lyrics, genre):
         },
         "lyric_rhythm": analyse_rhythm(all_lines),
         "repeated_words": repeated_words,
-        "repeat
+        
+        "repeated_words": repeated_words,
+        "repeated_phrases": repeated_phrases,
+        "limitations": [
+            "This is deterministic rule-based analysis, not a trained generative AI model.",
+            "Yoruba and English detection uses indicators and may misclassify words.",
+            "Emotion analysis cannot fully understand context, metaphor or sarcasm.",
+            "Yoruba syllable estimates do not reliably model tonal pronunciation or singing.",
+            "Repeated phrases are possible hooks, not confirmed musical hooks.",
+            "BPM and arrangement suggestions are genre-based, not audio measurements.",
+            "The engine does not generate melodies, singing or audio.",
+            "An artist should review all suggestions before production.",
+        ],
+    }
+
