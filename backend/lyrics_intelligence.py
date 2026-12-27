@@ -420,3 +420,150 @@ def find_repeated_phrases(lines):
         }
         for phrase, count in selected
     ]
+
+def analyse_repeated_words(words):
+    """Find frequently repeated meaningful words."""
+    counts = Counter(words)
+
+    return [
+        {"word": word, "count": count}
+        for word, count in counts.most_common(10)
+        if count >= 3
+        and len(word) > 2
+        and word not in STOP_WORDS
+    ]
+
+
+def analyse_section_balance(sections):
+    """Summarize the song's labelled structure."""
+    names = [section["name"] for section in sections]
+    counts = Counter(names)
+
+    return {
+        "section_order": names,
+        "verse_count": counts.get("verse", 0),
+        "chorus_count": counts.get("chorus", 0),
+        "intro_count": counts.get("intro", 0),
+        "pre_chorus_count": counts.get("pre_chorus", 0),
+        "bridge_count": counts.get("bridge", 0),
+        "outro_count": counts.get("outro", 0),
+        "has_repeated_chorus_section": counts.get("chorus", 0) > 1,
+    }
+
+
+def analyse_lyrics(lyrics, genre):
+    """Create a structured first-pass analysis of supplied lyrics."""
+    if not isinstance(lyrics, str) or not lyrics.strip():
+        raise ValueError("Please provide song lyrics.")
+
+    if len(lyrics) > MAX_LYRICS_LENGTH:
+        raise ValueError(
+            "Lyrics are too long. Maximum is 20,000 characters."
+        )
+
+    if genre not in SUPPORTED_GENRES:
+        raise ValueError("Please select a supported genre.")
+
+    cleaned_lyrics = clean_lyric_input(lyrics.strip())
+    sections = split_sections(cleaned_lyrics)
+    words = normalise_words(cleaned_lyrics)
+
+    if not sections:
+        raise ValueError(
+            "No lyric lines were found. Please check your lyrics."
+        )
+
+    defaults = GENRE_DEFAULTS[genre]
+
+    all_lines = [
+        line
+        for section in sections
+        for line in section["lines"]
+    ]
+
+    repeated_words = analyse_repeated_words(words)
+    repeated_phrases = find_repeated_phrases(all_lines)
+
+    section_names = [section["name"] for section in sections]
+    has_chorus = "chorus" in section_names
+    has_verse = "verse" in section_names
+
+    syllables = [
+        estimate_syllables(line) for line in all_lines
+    ]
+
+    section_balance = analyse_section_balance(sections)
+
+    if not has_chorus:
+        structure_suggestion = (
+            "Consider adding a clearly marked chorus or hook."
+        )
+    elif not has_verse:
+        structure_suggestion = (
+            "A chorus is identified. Consider adding a verse."
+        )
+    else:
+        structure_suggestion = (
+            "A verse and chorus are identified."
+        )
+
+    if repeated_phrases:
+        hook_suggestion = (
+            "Repeated meaningful phrases were found. "
+            "Review them as possible hooks."
+        )
+    else:
+        hook_suggestion = (
+            "No strong repeated hook was identified. "
+            "The artist may choose to repeat a memorable line."
+        )
+
+    return {
+        "engine": ENGINE_NAME,
+        "version": ENGINE_VERSION,
+        "analysis_type": "deterministic_foundation",
+        "genre": genre,
+        "language_assessment": estimate_language(words),
+        "emotional_indicators": estimate_emotions(words),
+        "emotion_analysis": analyse_emotion_details(words),
+        "song_structure": sections,
+        "structure_checks": {
+            "has_verse": has_verse,
+            "has_chorus": has_chorus,
+            "has_intro": "intro" in section_names,
+            "has_pre_chorus": "pre_chorus" in section_names,
+            "has_bridge": "bridge" in section_names,
+            "has_outro": "outro" in section_names,
+            "line_count": len(all_lines),
+            "section_balance": section_balance,
+            "suggestion": structure_suggestion,
+        },
+        "hook_analysis": {
+            "repeated_phrases": repeated_phrases,
+            "suggestion": hook_suggestion,
+        },
+        "musical_direction": {
+            "suggested_bpm": defaults["bpm"],
+            "suggested_mood": defaults["mood"],
+            "tempo_is_suggestion_only": True,
+        },
+        "lyric_rhythm": {
+            "rough_syllable_estimates_per_line": syllables,
+            "warning": (
+                "Approximate English-style estimates only. "
+                "Not reliable for Yoruba or other tonal-language "
+                "pronunciation and prosody."
+            ),
+        },
+        "repeated_words": repeated_words,
+        "repeated_phrases": repeated_phrases,
+        "limitations": [
+            "This version uses deterministic rules, not a trained generative AI model.",
+            "Language detection is indicative and requires artist review.",
+            "Emotion keywords cannot fully understand lyrical context or sarcasm.",
+            "Yoruba syllable and pronunciation analysis is approximate.",
+            "Repeated phrases are suggestions, not confirmed musical hooks.",
+            "BPM and mood are genre-based suggestions, not audio measurements.",
+            "It does not generate melodies, singing or audio.",
+        ],
+    }
