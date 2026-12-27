@@ -1,0 +1,27 @@
+
+name: Lyrics Intelligence V3 Tests
+
+on:
+  push:
+    branches:
+      - lyrics-intelligence-v3
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run lyrics intelligence tests
+        run: python -m unittest discover -s backend -p "test_*.py" -v
