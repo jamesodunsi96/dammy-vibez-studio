@@ -222,7 +222,7 @@ def render_professional_afrobeats_v3(
                 if when >= duration:
                     continue
                 octave = 12 if section == "chorus" else 0
-                note = 72 + root + scale[degree] + octave
+                note = 72 + root + scale[degree % len(scale)] + (12 * (degree // len(scale))) + octave
                 _tone(audio, when, min(beat * 0.34, duration - when),
                       _freq(note), 0.052 * level, "pluck",
                       0.006, 0.13, (-0.25 if s % 2 == 0 else 0.25),
