@@ -1099,5 +1099,56 @@ def test_professional_afrobeats_v2(
             500,
             "Professional Afrobeats V2 test failed."
         ) from error
+@app.get("/test-professional-afrobeats-v3")
+def test_professional_afrobeats_v3(
+    bpm: int = 104,
+    duration: int = 30,
+    key: str = "A",
+    energy: str = "medium",
+    seed: int = 31
+):
+    """Generate an isolated V3 Afrobeats audition WAV."""
+    from professional_afrobeats_engine_v3 import (
+        render_professional_afrobeats_v3
+    )
 
+    try:
+        audio = render_professional_afrobeats_v3(
+            bpm=bpm,
+            duration=duration,
+            key=key,
+            energy=energy,
+            seed=seed
+        )
+
+        output = io.BytesIO()
+
+        sf.write(
+            output,
+            audio,
+            22050,
+            format="WAV",
+            subtype="PCM_16"
+        )
+
+        output.seek(0)
+
+        return StreamingResponse(
+            output,
+            media_type="audio/wav",
+            headers={
+                "Content-Disposition":
+                'attachment; filename="dammy-vibes-professional-afrobeats-v3.wav"'
+            }
+        )
+
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+
+    except Exception as error:
+        logger.exception("Professional Afrobeats V3 test failed")
+        raise HTTPException(
+            500,
+            "Professional Afrobeats V3 test failed."
+        ) from error
         
