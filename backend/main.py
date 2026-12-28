@@ -614,31 +614,52 @@ async def produce_song(vocal: UploadFile = File(...)):
         logger.info("Automatic vocal analysis: %s", vocal_report)
         enhanced_voice = enhance_audio(voice, sr).astype(np.float32)
 
-                        # Professional sample-based Afrobeats arrangement
-        from arrangement_engine import render_arrangement
-        from scipy.signal import resample_poly
+                        # DAMMY VIBES approved V3 Afrobeats production engine.
+from professional_afrobeats_engine_v3 import (
+    render_professional_afrobeats_v3
+)
+from arrangement_engine import render_arrangement
+from scipy.signal import resample_poly
 
-        # Convert the enhanced original vocal to 44.1 kHz.
-        enhanced_voice = resample_poly(
-            enhanced_voice,
-            2,
-            1,
-            axis=0
-        ).astype(np.float32)
+# Convert the enhanced original vocal to 44.1 kHz.
+enhanced_voice = resample_poly(
+    enhanced_voice,
+    2,
+    1,
+    axis=0
+).astype(np.float32)
 
-        sr = 44100
+sr = 44100
 
-                        # Use the singer's estimated tempo when it is within range.
-        estimated_bpm = vocal_report.get("estimated_bpm", 100)
+# Use the singer's estimated tempo when it is within range.
+estimated_bpm = vocal_report.get("estimated_bpm", 100)
 
-        if not isinstance(estimated_bpm, (int, float)) or not 75 <= estimated_bpm <= 125:
-            estimated_bpm = 100
+if not isinstance(estimated_bpm, (int, float)) or not 75 <= estimated_bpm <= 125:
+    estimated_bpm = 100
 
-        # Generate the instrumental at the estimated tempo.
-        beat = render_arrangement(
-            duration=duration,
-            bpm=int(round(estimated_bpm))
-        ).astype(np.float32)
+# Use approved V3 for recordings up to 180 seconds.
+if duration <= 180:
+    beat = render_professional_afrobeats_v3(
+        bpm=int(round(estimated_bpm)),
+        duration=duration,
+        key="A",
+        energy="medium",
+        seed=31
+    )
+
+    beat = resample_poly(
+        beat,
+        2,
+        1,
+        axis=0
+    ).astype(np.float32)
+
+# Preserve existing support for longer recordings.
+else:
+    beat = render_arrangement(
+        duration=duration,
+        bpm=int(round(estimated_bpm))
+    ).astype(np.float32)
 
         # Keep instrumental and vocal exactly the same length.
         if len(beat) < len(enhanced_voice):
